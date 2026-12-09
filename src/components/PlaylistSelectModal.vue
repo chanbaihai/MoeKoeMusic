@@ -5,8 +5,8 @@
                 <div class="modal-content">
                     <h3>{{ t('shou-cang-dao') }}</h3>
                     <ul class="playlist-select-list" v-if="playlists.length > 0">
-                        <li v-for="playlist in playlists" :key="playlist.list_id"
-                            @click="addToPlaylist(playlist.listid, currentSong); isOpen = false">
+                        <li v-for="playlist in playlists" :key="playlist.list_id || playlist.listid"
+                            @click="selectPlaylist(playlist)">
                             {{ playlist.name }}
                         </li>
                     </ul>
@@ -23,6 +23,11 @@ import { ref, watch } from 'vue';
 import { get } from '../utils/request';
 import { useI18n } from 'vue-i18n';
 import { MoeAuthStore } from '../stores/store';
+import {
+    buildPlaylistSongData,
+    fetchUserPlaylistInfo,
+    resolveLikePlaylistId
+} from '../utils/likePlaylist';
 
 const MoeAuth = MoeAuthStore();
 const { t } = useI18n();
@@ -65,85 +70,65 @@ const validateUserAndSong = () => {
     return true;
 };
 
-const cacheLikeId = (info) => {
-    const likeList = (info || []).find((playlist) => playlist.name === '我喜欢');
-    const likeId = likeList?.listid ?? likeList?.list_id;
-    if (likeId) {
-        localStorage.setItem('like', String(likeId));
-        return String(likeId);
-    }
-    return localStorage.getItem('like');
-};
-
-const fetchUserPlaylists = async () => {
-    const playlistResponse = await get('/user/playlist', {
-        pagesize: 100,
-        t: localStorage.getItem('t')
-    });
-    if (playlistResponse.status !== 1) {
-        throw new Error('playlist fetch failed');
-    }
-    const info = playlistResponse.data?.info || [];
-    cacheLikeId(info);
-    return info;
-};
-
-const ensureLikeId = async () => {
-    const cached = localStorage.getItem('like');
-    if (cached) return cached;
-    const info = await fetchUserPlaylists();
-    return cacheLikeId(info);
-};
-
 const fetchPlaylists = async () => {
     try {
-        const info = await fetchUserPlaylists();
+        const info = await fetchUserPlaylistInfo(MoeAuth.UserInfo?.userid);
         playlists.value = info.filter(
             playlist => String(playlist.list_create_userid) === String(MoeAuth.UserInfo.userid)
-                || playlist.name === '我喜欢'
+                || String(playlist.name || '').includes('我喜欢')
         );
         isOpen.value = true;
     } catch (error) {
-        $message.error(t('huo-qu-ge-dan-shi-bai'));
+        $message.error(error?.message || t('huo-qu-ge-dan-shi-bai'));
         isOpen.value = false;
     }
 };
 
 const addToPlaylist = async (listid, song) => {
     if (!validateUserAndSong()) return;
-    let song_data = '';
-    if (Array.isArray(song)) {
-        song_data = song.map(s => `${encodeURIComponent(s.name.replace(',', ''))}|${s.hash}`).join(',');
-    } else {
-        song_data = `${encodeURIComponent(song.name.replace(',', ''))}|${song.hash}`;
+    const songData = Array.isArray(song)
+        ? song.map((item) => buildPlaylistSongData(item)).join(',')
+        : buildPlaylistSongData(song);
+    const response = await get('/playlist/tracks/add', {
+        listid,
+        data: songData,
+        timestamp: Date.now()
+    });
+    if (response?.status !== 1) {
+        throw new Error(response?.error_msg || response?.data?.error_msg || t('tian-jia-dao-ge-dan-shi-bai'));
     }
-    try {
-        await get(`/playlist/tracks/add?listid=${listid}&data=${song_data}`);
-        $message.success(t('cheng-gong-tian-jia-dao-ge-dan'));
-    } catch (error) {
-        $message.error(t('tian-jia-dao-ge-dan-shi-bai'));
-    }
+    $message.success(t('cheng-gong-tian-jia-dao-ge-dan'));
     isOpen.value = false;
+};
+
+const selectPlaylist = async (playlist) => {
+    try {
+        await addToPlaylist(playlist.listid || playlist.list_id, props.currentSong);
+    } catch (error) {
+        $message.error(error?.message || t('tian-jia-dao-ge-dan-shi-bai'));
+    }
 };
 
 const toLike = async () => {
     if (!validateUserAndSong()) return;
     try {
-        const like_id = await ensureLikeId();
-        if (!like_id) {
+        const likeId = await resolveLikePlaylistId(MoeAuth.UserInfo.userid);
+        if (!likeId) {
             window.$modal.alert(t('xian-qu-kan-kan-ni-de-shou-cang-jia-ba'));
             return;
         }
-        await addToPlaylist(like_id, props.currentSong);
+        await addToPlaylist(likeId, props.currentSong);
     } catch (error) {
-        $message.error(t('tian-jia-dao-ge-dan-shi-bai'));
+        $message.error(error?.message || t('tian-jia-dao-ge-dan-shi-bai'));
     }
 };
 
 watch(
     () => MoeAuth.isAuthenticated,
     (authenticated) => {
-        if (authenticated) void ensureLikeId().catch(() => {});
+        if (authenticated && MoeAuth.UserInfo?.userid) {
+            void resolveLikePlaylistId(MoeAuth.UserInfo.userid).catch(() => {});
+        }
     },
     { immediate: true }
 );

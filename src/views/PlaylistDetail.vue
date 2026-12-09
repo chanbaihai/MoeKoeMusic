@@ -257,6 +257,13 @@ const route = useRoute();
 // 判断是歌手还是歌单还是专辑
 const isArtist = computed(() => !!route.query.singerid);
 const isAlbum = computed(() => !!route.query.albumid);
+const playlistCollectionId = computed(() => {
+    if (route.query.global_collection_id) return route.query.global_collection_id;
+    if (route.query.listid && MoeAuth.UserInfo?.userid) {
+        return `collection_3_${MoeAuth.UserInfo.userid}_${route.query.listid}_0`;
+    }
+    return '';
+});
 
 // 通用状态
 const detail = ref({});
@@ -362,7 +369,7 @@ onBeforeUnmount(() => {
     document.removeEventListener('click', handleClickOutside);
 });
 
-watch(() => [route.query.global_collection_id, route.query.singerid, route.query.albumid], () => {
+watch(() => [route.query.global_collection_id, route.query.listid, route.query.singerid, route.query.albumid], () => {
     loadData();
 });
 
@@ -371,7 +378,7 @@ watch(batchSelectionMode, (value) => {
 });
 
 const loadData = async () => {
-    if (!route.query.global_collection_id && !route.query.singerid && !route.query.albumid) {
+    if (!playlistCollectionId.value && !route.query.singerid && !route.query.albumid) {
         router.push('/library');
         return;
     }
@@ -543,7 +550,7 @@ const fetchTracksPage = async (curPage, curPageSize) => {
     }
 
     const response = await get('/playlist/track/all', {
-        id: route.query.global_collection_id,
+        id: playlistCollectionId.value,
         page: curPage,
         pagesize: curPageSize
     });

@@ -259,7 +259,7 @@ const getSearch = () => {
 const getPlaylistTo = (playlist) => ({
     path: '/PlaylistDetail',
     query: {
-        global_collection_id: playlist.list_create_gid || playlist.global_collection_id,
+        global_collection_id: playlist.list_create_gid || playlist.global_collection_id || playlist.gid,
         listid: playlist.listid
     }
 });
@@ -280,8 +280,9 @@ const getplaylist = async () => {
 
     try {
         const playlistResponse = await get('/user/playlist', {
-            pagesize: 100,
-            t: localStorage.getItem('t')
+            pagesize: 500,
+            t: localStorage.getItem('t'),
+            timestamp: Date.now()
         });
         if (playlistResponse.status !== 1) return;
 
@@ -291,11 +292,12 @@ const getplaylist = async () => {
         });
 
         userPlaylists.value = sortedInfo.filter(playlist => {
-            if (playlist.name == '我喜欢') {
-                localStorage.setItem('like', playlist.listid);
+            const name = String(playlist.name || '');
+            if (name.includes('我喜欢') && playlist.listid) {
+                localStorage.setItem('like', String(playlist.listid));
             }
-            return playlist.list_create_userid === MoeAuth.UserInfo.userid || playlist.name === '我喜欢';
-        }).sort((a, b) => a.name === '我喜欢' ? -1 : 1);
+            return playlist.list_create_userid === MoeAuth.UserInfo.userid || name.includes('我喜欢');
+        }).sort((a, b) => String(a.name || '').includes('我喜欢') ? -1 : 1);
 
         collectedPlaylists.value = sortedInfo.filter(playlist =>
             playlist.list_create_userid !== MoeAuth.UserInfo.userid && !playlist.authors

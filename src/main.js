@@ -30,14 +30,15 @@ window.addEventListener('unhandledrejection', event => {
 });
 
 if (!window.electron && !import.meta.env.DEV) {
-  registerSW({
+  const updateSW = registerSW({
+    immediate: true,
     onNeedRefresh() {
-      console.log('有新内容可用，请刷新页面')
+      updateSW(true);
     },
     onOfflineReady() {
-      console.log('应用已准备好离线工作')
+      console.log('应用已准备好离线工作');
     }
-  })
+  });
 }
 
 app.use(pinia);

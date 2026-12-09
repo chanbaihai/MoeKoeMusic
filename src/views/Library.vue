@@ -118,7 +118,10 @@
                     :key="index">
                     <router-link :to="{
                         path: '/PlaylistDetail',
-                        query: { global_collection_id: item.list_create_gid || item.global_collection_id, listid: item.listid }
+                        query: {
+                            global_collection_id: item.list_create_gid || item.global_collection_id || item.gid,
+                            listid: item.listid
+                        }
                     }">
                         <div class="album-image-wrap">
                             <img :src="item.pic ? $getCover(item.pic, 480) : './assets/images/live.png'"
@@ -343,7 +346,8 @@ const getplaylist = async () => {
     try {
         const playlistResponse = await get('/user/playlist', {
             pagesize: 500,
-            t: localStorage.getItem('t')
+            t: localStorage.getItem('t'),
+            timestamp: Date.now()
         });
         if (playlistResponse.status === 1) {
             const sortedInfo = playlistResponse.data.info.sort((a, b) => {
@@ -354,11 +358,12 @@ const getplaylist = async () => {
             });
 
             userPlaylists.value = sortedInfo.filter(playlist => {
-                if (playlist.name == '我喜欢') {
-                    localStorage.setItem('like', playlist.listid);
+                const name = String(playlist.name || '');
+                if (name.includes('我喜欢') && playlist.listid) {
+                    localStorage.setItem('like', String(playlist.listid));
                 }
-                return playlist.list_create_userid === user.value.userid || playlist.name === '我喜欢';
-            }).sort((a, b) => a.name === '我喜欢' ? -1 : 1);
+                return playlist.list_create_userid === user.value.userid || name.includes('我喜欢');
+            }).sort((a, b) => String(a.name || '').includes('我喜欢') ? -1 : 1);
 
             collectedPlaylists.value = sortedInfo.filter(playlist =>
                 playlist.list_create_userid !== user.value.userid && !playlist.authors
