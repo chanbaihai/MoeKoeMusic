@@ -62,7 +62,7 @@ defineExpose({
 <style lang="scss" scoped>
 .message-container {
     position: fixed;
-    top: 60px;
+    top: calc(60px + env(safe-area-inset-top, 0px));
     left: 50%;
     transform: translateX(-50%);
     z-index: 9999;

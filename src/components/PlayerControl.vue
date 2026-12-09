@@ -1,7 +1,7 @@
 <template>
     <div class="player-container">
-        <div class="progress-bar" @mousedown="onProgressDragStart" @click="updateProgressFromEvent"
-            @mousemove="updateTimeTooltip" @mouseleave="hideTimeTooltip">
+        <div class="progress-bar" @pointerdown="onProgressDragStart"
+            @pointermove="updateTimeTooltip" @pointerleave="hideTimeTooltip">
             <div class="progress" :style="{ width: progressWidth + '%' }"></div>
             <div class="progress-handle" :style="{ left: progressWidth + '%' }"></div>
             <div v-for="(point, index) in climaxPoints" :key="index" class="climax-point"
@@ -119,7 +119,7 @@
                     <i :class="isMuted ? 'fas fa-volume-mute' : 'fas fa-volume-up'" @click="toggleMute"></i>
                     <div class="volume-slider-wrap" :class="{ 'show-volume-value': isDragging }">
                         <div class="volume-value" :style="volumeValueStyle">{{ volumePercentText }}</div>
-                        <div class="volume-slider" @mousedown="onDragStart">
+                        <div class="volume-slider" @pointerdown="onDragStart">
                             <div class="volume-progress" :style="{ width: volume + '%' }"></div>
                             <input type="range" min="0" max="100" v-model="volume" @input="changeVolume" />
                         </div>
@@ -180,8 +180,8 @@
                     <!-- 播放进度条 -->
                     <div class="progress-bar-container">
                         <span class="current-time">{{ formattedCurrentTime }}</span>
-                        <div class="progress-bar" @mousedown="onProgressDragStart" @click="updateProgressFromEvent"
-                            @mousemove="updateTimeTooltip" @mouseleave="hideTimeTooltip">
+                        <div class="progress-bar" @pointerdown="onProgressDragStart"
+                            @pointermove="updateTimeTooltip" @pointerleave="hideTimeTooltip">
                             <div class="progress" :style="{ width: progressWidth + '%' }"></div>
                             <div class="progress-handle" :style="{ left: progressWidth + '%' }"></div>
                             <div v-for="(point, index) in climaxPoints" :key="index" class="climax-point"
@@ -435,6 +435,7 @@ const onSongEnd = () => {
     // 自然播放结束：上报完整播放并结算会话
     tickListenSession(false);
     settleListenSession('end');
+    mediaSession.setPlaybackState('paused');
     if (currentPlaybackModeIndex.value == 2) return; // 单曲循环
     // 顺序播放：最后一首播放完毕后停止
     if (currentPlaybackModeIndex.value == 3) {
@@ -1023,6 +1024,7 @@ const playSong = async (song) => {
                 await playPromise;
                 console.log('[PlayerControl] 成功开始播放歌曲');
                 playing.value = true;
+                mediaSession.setPlaybackState('playing');
                 handleListenSessionOnSongStarted(currentSong.value);
             }
         } catch (playError) {
@@ -1151,6 +1153,7 @@ const resumePlayback = async () => {
         await ensureAudioContextRunning();
         await audio.play();
         playing.value = true;
+        mediaSession.setPlaybackState('playing');
         // 应用重启后续播恢复时，为当前歌曲建立上报会话
         handleListenSessionOnSongStarted(currentSong.value);
         return true;
@@ -1356,27 +1359,34 @@ const setVolumeOnClick = (event) => {
     const slider = event.target.closest('.volume-slider');
     if (slider) {
         const sliderWidth = slider.offsetWidth;
-        const offsetX = event.offsetX;
-        volume.value = Math.round((offsetX / sliderWidth) * 100);
+        const rect = slider.getBoundingClientRect();
+        const clientX = typeof event.clientX === 'number' ? event.clientX : (event.touches?.[0]?.clientX || 0);
+        const offsetX = clientX - rect.left;
+        volume.value = Math.max(0, Math.min(100, Math.round((offsetX / sliderWidth) * 100)));
         changeVolume();
         console.log('[PlayerControl] 点击设置音量:', volume.value, '实际audio.volume:', audio.volume);
     }
 };
 
 const onDragStart = (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
     sliderElement.value = event.target.closest('.volume-slider');
     if (sliderElement.value) {
+        event.preventDefault();
         isDragging.value = true;
         setVolumeOnClick(event);
-        document.addEventListener('mousemove', onDrag);
-        document.addEventListener('mouseup', onDragEnd);
+        sliderElement.value.setPointerCapture?.(event.pointerId);
+        document.addEventListener('pointermove', onDrag);
+        document.addEventListener('pointerup', onDragEnd);
+        document.addEventListener('pointercancel', onDragEnd);
     }
 };
 const onDrag = (event) => {
     if (isDragging.value && sliderElement.value) {
         const sliderWidth = sliderElement.value.offsetWidth;
         const rect = sliderElement.value.getBoundingClientRect();
-        const offsetX = event.clientX - rect.left;
+        const clientX = typeof event.clientX === 'number' ? event.clientX : (event.touches?.[0]?.clientX || 0);
+        const offsetX = clientX - rect.left;
         const newVolume = Math.max(0, Math.min(100, Math.round((offsetX / sliderWidth) * 100)));
         volume.value = newVolume;
         changeVolume();
@@ -1386,8 +1396,9 @@ const onDrag = (event) => {
 const onDragEnd = () => {
     isDragging.value = false;
     sliderElement.value = null;
-    document.removeEventListener('mousemove', onDrag);
-    document.removeEventListener('mouseup', onDragEnd);
+    document.removeEventListener('pointermove', onDrag);
+    document.removeEventListener('pointerup', onDragEnd);
+    document.removeEventListener('pointercancel', onDragEnd);
 };
 
 // 音量滚轮事件
@@ -1569,7 +1580,10 @@ const pausePlayback = (reason) => {
     clearAutoSwitchTimer();
     if (!audio.paused) audio.pause();
     playing.value = false;
-    mediaSession.clearPositionState?.();
+    mediaSession.setPlaybackState('paused');
+    if (audio.duration) {
+        mediaSession.updatePositionState(audio.currentTime, audio.duration, currentSpeed.value);
+    }
     if (reason) console.log('[PlayerControl] 暂停播放:', reason);
 };
 
@@ -1778,31 +1792,26 @@ onMounted(() => {
     // 初始化播放模式
     playbackMode.initPlaybackMode();
 
-    // 设置媒体会话
+    const applyMediaSeek = (nextTime) => {
+        if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
+        audio.currentTime = Math.max(0, Math.min(nextTime, audio.duration));
+        resetLyricsHighlight(audio.currentTime);
+        mediaSession.updatePositionState(audio.currentTime, audio.duration, currentSpeed.value);
+    };
+
+    // 设置媒体会话（锁屏 / 控制中心 / 耳机 / CarPlay）
     mediaSession.initMediaSession({
         play: resumePlayback,
         pause: pausePlayback,
+        stop: () => {
+            pausePlayback();
+            applyMediaSeek(0);
+        },
         playPrevious: () => playSongFromQueue('previous'),
         playNext: () => playSongFromQueue('next'),
-        seekBackward: (seekOffset) => {
-            if (audio.currentTime > seekOffset) {
-                audio.currentTime -= seekOffset;
-            } else {
-                audio.currentTime = 0;
-            }
-        },
-        seekForward: (seekOffset) => {
-            if (audio.currentTime + seekOffset < audio.duration) {
-                audio.currentTime += seekOffset;
-            } else {
-                audio.currentTime = audio.duration;
-            }
-        },
-        seekTo: (seekTime) => {
-            if (seekTime >= 0 && seekTime <= audio.duration) {
-                audio.currentTime = seekTime;
-            }
-        }
+        seekBackward: (seekOffset) => applyMediaSeek(audio.currentTime - seekOffset),
+        seekForward: (seekOffset) => applyMediaSeek(audio.currentTime + seekOffset),
+        seekTo: (seekTime) => applyMediaSeek(seekTime)
     });
 
     // 设置系统媒体快捷键
@@ -1842,8 +1851,10 @@ onMounted(() => {
         playing.value = false;
         console.log('[PlayerControl] 暂停事件');
         tickListenSession(false);
-        // 暂停时清除SMTC位置状态
-        mediaSession.clearPositionState();
+        mediaSession.setPlaybackState('paused');
+        if (audio.duration) {
+            mediaSession.updatePositionState(audio.currentTime, audio.duration, currentSpeed.value);
+        }
         syncPlayingState();
     });
 
@@ -1851,8 +1862,19 @@ onMounted(() => {
         playing.value = true;
         console.log('[PlayerControl] 播放事件');
         tickListenSession(true);
+        mediaSession.setPlaybackState('playing');
+        mediaSession.changeMediaSession(currentSong.value);
+        if (audio.duration) {
+            mediaSession.updatePositionState(audio.currentTime, audio.duration, currentSpeed.value);
+        }
         if (!lyricsData.value.length) getCurrentLyrics();
         syncPlayingState();
+    });
+
+    audio.addEventListener('loadedmetadata', () => {
+        if (!currentSong.value?.hash) return;
+        mediaSession.changeMediaSession(currentSong.value);
+        mediaSession.updatePositionState(audio.currentTime, audio.duration, currentSpeed.value);
     });
 
     audio.addEventListener('error', async (e) => {

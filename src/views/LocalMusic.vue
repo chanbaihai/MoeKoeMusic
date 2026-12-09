@@ -1607,8 +1607,8 @@ const getSortIconClass = (field) => {
 
 .location-arrow {
     position: fixed;
-    bottom: 168px;
-    right: 14px;
+    bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+    right: calc(14px + env(safe-area-inset-right, 0px));
     z-index: 110;
     cursor: pointer;
     font-size: 20px;

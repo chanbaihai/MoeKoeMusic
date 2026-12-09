@@ -277,6 +277,8 @@ onBeforeUnmount(() => {
     align-items: center;
     justify-content: center;
     background: rgba(0, 0, 0, 0.5);
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    box-sizing: border-box;
 }
 
 .risk-verify-card {

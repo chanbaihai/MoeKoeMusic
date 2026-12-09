@@ -370,7 +370,7 @@ const checkQrStatus = async () => {
   align-items: center;
   position: relative;
   width: 100%;
-  height: calc(100vh - 230px);
+  height: calc(100dvh - 230px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
   box-sizing: border-box;
   padding: 24px;
   overflow: hidden;

@@ -114,8 +114,8 @@ defineExpose({
 <style lang="scss" scoped>
 .queue-popup {
     position: fixed;
-    right: 20px;
-    bottom: 100px;
+    right: calc(20px + env(safe-area-inset-right, 0px));
+    bottom: calc(100px + env(safe-area-inset-bottom, 0px));
     width: 300px;
     max-height: 400px;
     background: #fff;

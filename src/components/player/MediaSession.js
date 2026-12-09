@@ -1,105 +1,152 @@
+const PLAYBACK_STATES = new Set(['none', 'paused', 'playing']);
+
+const hasMediaSession = () =>
+    typeof navigator !== 'undefined' && 'mediaSession' in navigator && !!navigator.mediaSession;
+
+const toAbsoluteUrl = (src) => {
+    if (!src || typeof src !== 'string') return '';
+    try {
+        return new URL(src, window.location.href).href;
+    } catch {
+        return src;
+    }
+};
+
+const guessArtworkType = (src) => {
+    const path = String(src).split('?')[0].toLowerCase();
+    if (path.endsWith('.png')) return 'image/png';
+    if (path.endsWith('.webp')) return 'image/webp';
+    if (path.endsWith('.gif')) return 'image/gif';
+    return 'image/jpeg';
+};
+
+const ARTWORK_SIZES = ['96x96', '128x128', '192x192', '256x256', '384x384', '512x512'];
+
+const buildArtwork = (src) => {
+    const url = toAbsoluteUrl(src);
+    if (!url) return [];
+    const type = guessArtworkType(url);
+    return ARTWORK_SIZES.map((sizes) => ({ src: url, sizes, type }));
+};
+
+const setActionHandler = (action, handler) => {
+    if (!hasMediaSession()) return false;
+    try {
+        navigator.mediaSession.setActionHandler(action, handler || null);
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+const configureAudioSession = () => {
+    const session = typeof navigator !== 'undefined' ? navigator.audioSession : null;
+    if (!session) return;
+    try {
+        session.type = 'playback';
+    } catch {
+        // Safari 旧版本没有 AudioSession
+    }
+};
+
 export default function useMediaSession() {
-  // 初始化媒体会话
-  const initMediaSession = (handlers) => {
-    if (!("mediaSession" in navigator) || !navigator.mediaSession) return;
+    const initMediaSession = (handlers = {}) => {
+        if (!hasMediaSession()) return;
+        configureAudioSession();
 
-    // play / pause 使用明确的恢复/暂停操作，绝不使用 toggle 以避免误判
-    if (typeof handlers.play === 'function') {
-      navigator.mediaSession.setActionHandler('play', () => handlers.play());
-    }
-    if (typeof handlers.pause === 'function') {
-      navigator.mediaSession.setActionHandler('pause', () => handlers.pause());
-    }
+        setActionHandler('play', typeof handlers.play === 'function' ? () => handlers.play() : null);
+        setActionHandler('pause', typeof handlers.pause === 'function' ? () => handlers.pause() : null);
+        setActionHandler('stop', typeof handlers.stop === 'function' ? () => handlers.stop() : null);
+        setActionHandler('previoustrack', typeof handlers.playPrevious === 'function' ? () => handlers.playPrevious() : null);
+        setActionHandler('nexttrack', typeof handlers.playNext === 'function' ? () => handlers.playNext() : null);
 
-    navigator.mediaSession.setActionHandler('previoustrack', handlers.playPrevious);
-    navigator.mediaSession.setActionHandler('nexttrack', handlers.playNext);
-
-    // SMTC 时间轴控制
-    navigator.mediaSession.setActionHandler('seekbackward', (details) => {
-      if (handlers.seekBackward) {
-        const seekOffset = details.seekOffset || 10; // 默认快退10秒
-        handlers.seekBackward(seekOffset);
-      }
-    });
-
-    navigator.mediaSession.setActionHandler('seekforward', (details) => {
-      if (handlers.seekForward) {
-        const seekOffset = details.seekOffset || 10; // 默认快进10秒
-        handlers.seekForward(seekOffset);
-      }
-    });
-
-    navigator.mediaSession.setActionHandler('seekto', (details) => {
-      if (handlers.seekTo && details.seekTime !== undefined) {
-        handlers.seekTo(details.seekTime);
-      }
-    });
-  };
-
-  // 更新媒体会话信息
-  const changeMediaSession = (song) => {
-    if (!("mediaSession" in navigator) || !navigator.mediaSession) return;
-
-    const defaultArtwork = './assets/images/logo.png';
-    const checkImageAccessibility = (src) => {
-      return new Promise((resolve) => {
-        const img = new Image();
-        img.onload = () => resolve(src);
-        img.onerror = () => resolve(defaultArtwork);
-        img.src = src;
-      });
+        setActionHandler('seekbackward', (details) => {
+            handlers.seekBackward?.(Number(details?.seekOffset) || 10);
+        });
+        setActionHandler('seekforward', (details) => {
+            handlers.seekForward?.(Number(details?.seekOffset) || 10);
+        });
+        setActionHandler('seekto', (details) => {
+            if (details?.fastSeek && typeof handlers.seekTo === 'function') {
+                handlers.seekTo(details.seekTime, true);
+                return;
+            }
+            if (details?.seekTime !== undefined) {
+                handlers.seekTo?.(details.seekTime);
+            }
+        });
     };
 
-    const updateMediaSession = async () => {
-      try {
-        const artworkSrc = await checkImageAccessibility(song.img || defaultArtwork);
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: song.name,
-          artist: song.author,
-          album: song.album,
-          artwork: [{ src: artworkSrc }]
-        });
-      } catch (error) {
-        console.error("Failed to update media session metadata:", error);
-      }
+    const changeMediaSession = (song) => {
+        if (!hasMediaSession() || !song) return;
+
+        const defaultArtwork = toAbsoluteUrl('./assets/images/logo.png');
+        const cover = song.img || song.cover || defaultArtwork;
+        const artwork = [
+            ...buildArtwork(cover),
+            ...buildArtwork(defaultArtwork)
+        ];
+
+        try {
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title: song.name || song.title || 'MoeKoe Music',
+                artist: song.author || song.artist || 'MoeKoe',
+                album: song.album || song.albumname || song.albumName || 'MoeKoe',
+                artwork
+            });
+        } catch (error) {
+            console.error('[MediaSession] 更新元数据失败:', error);
+        }
     };
 
-    updateMediaSession();
-  };
+    const updatePositionState = (currentTime, duration, playbackRate = 1.0) => {
+        if (!hasMediaSession()) return;
+        if (typeof navigator.mediaSession.setPositionState !== 'function') return;
 
-  // 更新播放位置状态
-  const updatePositionState = (currentTime, duration, playbackRate = 1.0) => {
-    if (!("mediaSession" in navigator) || !navigator.mediaSession) return;
+        const time = Number(currentTime);
+        const total = Number(duration);
+        const rate = Number(playbackRate) || 1;
+        if (!Number.isFinite(time) || !Number.isFinite(total) || total <= 0) return;
 
-    try {
-      if (typeof currentTime === 'number' && typeof duration === 'number' &&
-          currentTime >= 0 && duration > 0 && currentTime <= duration) {
-        navigator.mediaSession.setPositionState({
-          duration: duration,
-          playbackRate: playbackRate,
-          position: currentTime
-        });
-      }
-    } catch (error) {
-      console.error("Failed to update position state:", error);
-    }
-  };
+        try {
+            navigator.mediaSession.setPositionState({
+                duration: total,
+                playbackRate: rate > 0 ? rate : 1,
+                position: Math.max(0, Math.min(time, total))
+            });
+        } catch (error) {
+            console.error('[MediaSession] 更新播放进度失败:', error);
+        }
+    };
 
-  // 清除位置状态
-  const clearPositionState = () => {
-    if (!("mediaSession" in navigator) || !navigator.mediaSession) return;
+    const clearPositionState = () => {
+        if (!hasMediaSession() || typeof navigator.mediaSession.setPositionState !== 'function') return;
+        try {
+            navigator.mediaSession.setPositionState(null);
+        } catch {
+            try {
+                navigator.mediaSession.setPositionState({ duration: 0, playbackRate: 1, position: 0 });
+            } catch (error) {
+                console.error('[MediaSession] 清除播放进度失败:', error);
+            }
+        }
+    };
 
-    try {
-      navigator.mediaSession.setPositionState(null);
-    } catch (error) {
-      console.error("Failed to clear position state:", error);
-    }
-  };
+    const setPlaybackState = (state) => {
+        if (!hasMediaSession()) return;
+        const next = PLAYBACK_STATES.has(state) ? state : 'none';
+        try {
+            navigator.mediaSession.playbackState = next;
+        } catch (error) {
+            console.error('[MediaSession] 更新播放状态失败:', error);
+        }
+    };
 
-  return {
-    initMediaSession,
-    changeMediaSession,
-    updatePositionState,
-    clearPositionState
-  };
+    return {
+        initMediaSession,
+        changeMediaSession,
+        updatePositionState,
+        clearPositionState,
+        setPlaybackState
+    };
 }

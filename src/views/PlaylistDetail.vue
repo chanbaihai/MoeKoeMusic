@@ -1805,8 +1805,8 @@ $shadow-light: 0 2px 10px rgba(0, 0, 0, 0.1);
 
 .location-arrow {
     position: fixed;
-    bottom: 168px;
-    right: 14px;
+    bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+    right: calc(14px + env(safe-area-inset-right, 0px));
     z-index: 110;
     cursor: pointer;
     font-size: 20px;

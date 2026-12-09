@@ -1191,8 +1191,8 @@ $shadow-medium: rgba(0, 0, 0, 0.18);
 }
 
 :global(main.app-main-scroll:has(.settings-page)) {
-    --settings-page-height: calc(100vh - 160px);
-    padding-bottom: 80px;
+    --settings-page-height: calc(100dvh - 160px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
+    padding-bottom: calc(80px + var(--safe-bottom, 0px));
 }
 
 :global(main.side-navigation-main-content:has(.settings-page)) {
@@ -1409,6 +1409,8 @@ $shadow-medium: rgba(0, 0, 0, 0.18);
     justify-content: center;
     animation: fadeIn 0.3s ease-in-out;
     z-index: 999;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    box-sizing: border-box;
 }
 
 .modal-content {

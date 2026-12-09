@@ -134,7 +134,7 @@ const startDrag = (event) => {
 };
 
 const onThumbPointerDown = (event) => {
-    if (event.button !== 0 || !container) return;
+    if ((event.pointerType === 'mouse' && event.button !== 0) || !container) return;
     event.preventDefault();
     event.stopPropagation();
     startDrag(event);
@@ -142,7 +142,7 @@ const onThumbPointerDown = (event) => {
 
 // 点击轨道空白处:滑块中心跳到点击位置,并可继续按住拖动
 const onTrackPointerDown = (event) => {
-    if (event.button !== 0 || !container || !trackRef.value) return;
+    if ((event.pointerType === 'mouse' && event.button !== 0) || !container || !trackRef.value) return;
     event.preventDefault();
     const rect = trackRef.value.getBoundingClientRect();
     const space = trackHeight.value - thumbHeight.value;

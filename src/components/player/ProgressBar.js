@@ -42,65 +42,73 @@ export default function useProgressBar(audio, resetLyricsHighlight) {
         }
     };
 
+    const getClientX = (event) => {
+        if (typeof event.clientX === 'number') return event.clientX;
+        const touch = event.touches?.[0] || event.changedTouches?.[0];
+        return touch ? touch.clientX : 0;
+    };
+
+    const getOffsetX = (event, bar) => {
+        const rect = bar.getBoundingClientRect();
+        return Math.max(0, Math.min(getClientX(event) - rect.left, bar.offsetWidth));
+    };
+
+    const applyProgressFromEvent = (event, bar, commit = false) => {
+        if (!bar || !audio.duration) return 0;
+        const offsetX = getOffsetX(event, bar);
+        const percentage = (offsetX / bar.offsetWidth) * 100;
+        progressWidth.value = Math.max(0, Math.min(percentage, 100));
+        tooltipPosition.value = offsetX;
+        tooltipTime.value = formatTime((percentage / 100) * audio.duration);
+        showTimeTooltip.value = true;
+        if (commit) {
+            audio.currentTime = Math.max(0, Math.min((percentage / 100) * audio.duration, audio.duration));
+            resetLyricsHighlight(audio.currentTime);
+        }
+        return offsetX;
+    };
+
     // 进度条拖动开始
     const onProgressDragStart = (event) => {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+
+        const currentProgressBar = event.currentTarget?.closest?.('.progress-bar') || event.target.closest('.progress-bar');
+        if (!currentProgressBar || !audio.duration) return;
+
         event.preventDefault();
-
-        const currentProgressBar = event.target.closest('.progress-bar');
-        if (!currentProgressBar) return;
-
-        // 检查是否点击在小圆点上
-        const handle = event.target.closest('.progress-handle');
-        if (!handle) {
-            if (!audio.duration) return;
-            const rect = currentProgressBar.getBoundingClientRect();
-            const offsetX = Math.max(0, Math.min(event.clientX - rect.left, currentProgressBar.offsetWidth));
-            const percentage = (offsetX / currentProgressBar.offsetWidth) * 100;
-            progressWidth.value = Math.max(0, Math.min(percentage, 100));
-        }
+        applyProgressFromEvent(event, currentProgressBar);
 
         isProgressDragging.value = true;
         isDraggingHandle.value = true;
         activeProgressBar.value = currentProgressBar;
+        currentProgressBar.setPointerCapture?.(event.pointerId);
 
-        document.addEventListener('mousemove', onProgressDrag);
-        document.addEventListener('mouseup', onProgressDragEnd);
+        document.addEventListener('pointermove', onProgressDrag);
+        document.addEventListener('pointerup', onProgressDragEnd);
+        document.addEventListener('pointercancel', onProgressDragEnd);
     };
 
     // 进度条拖动中
     const onProgressDrag = (event) => {
+        if (!isProgressDragging.value || !activeProgressBar.value) return;
         event.preventDefault();
-        if (isProgressDragging.value && activeProgressBar.value) {
-            const rect = activeProgressBar.value.getBoundingClientRect();
-            const offsetX = Math.max(0, Math.min(event.clientX - rect.left, activeProgressBar.value.offsetWidth));
-            const percentage = (offsetX / activeProgressBar.value.offsetWidth) * 100;
-            progressWidth.value = Math.max(0, Math.min(percentage, 100));
-
-            // 更新时间提示
-            tooltipPosition.value = offsetX;
-            const time = (percentage / 100) * audio.duration;
-            tooltipTime.value = formatTime(time);
-        }
+        applyProgressFromEvent(event, activeProgressBar.value);
     };
 
     // 进度条拖动结束
     const onProgressDragEnd = (event) => {
         if (isProgressDragging.value && activeProgressBar.value) {
-            const rect = activeProgressBar.value.getBoundingClientRect();
-            const offsetX = Math.max(0, Math.min(event.clientX - rect.left, activeProgressBar.value.offsetWidth));
-            const percentage = (offsetX / activeProgressBar.value.offsetWidth) * 100;
-            const newTime = (percentage / 100) * audio.duration;
-
-            audio.currentTime = Math.max(0, Math.min(newTime, audio.duration));
-            resetLyricsHighlight(audio.currentTime);
+            applyProgressFromEvent(event, activeProgressBar.value, true);
+            activeProgressBar.value.releasePointerCapture?.(event.pointerId);
         }
 
         isProgressDragging.value = false;
         isDraggingHandle.value = false;
         showTimeTooltip.value = false;
         activeProgressBar.value = null;
-        document.removeEventListener('mousemove', onProgressDrag);
-        document.removeEventListener('mouseup', onProgressDragEnd);
+        document.removeEventListener('pointermove', onProgressDrag);
+        document.removeEventListener('pointerup', onProgressDragEnd);
+        document.removeEventListener('pointercancel', onProgressDragEnd);
     };
 
     // 点击进度条更新进度
@@ -109,24 +117,18 @@ export default function useProgressBar(audio, resetLyricsHighlight) {
 
         const progressBar = event.target.closest('.progress-bar');
         if (!progressBar || !audio.duration) return;
-
-        const rect = progressBar.getBoundingClientRect();
-        const offsetX = Math.max(0, Math.min(event.clientX - rect.left, progressBar.offsetWidth));
-        const percentage = (offsetX / progressBar.offsetWidth) * 100;
-        const newTime = (percentage / 100) * audio.duration;
-
-        audio.currentTime = Math.max(0, Math.min(newTime, audio.duration));
-        progressWidth.value = percentage;
-        resetLyricsHighlight(audio.currentTime);
+        applyProgressFromEvent(event, progressBar, true);
+        showTimeTooltip.value = false;
     };
 
     // 更新时间提示
     const updateTimeTooltip = (event) => {
+        if (event.pointerType && event.pointerType !== 'mouse') return;
+        if (isProgressDragging.value) return;
         const progressBar = event.target.closest('.progress-bar');
         if (!progressBar || !audio.duration) return;
 
-        const rect = progressBar.getBoundingClientRect();
-        const offsetX = Math.max(0, Math.min(event.clientX - rect.left, progressBar.offsetWidth));
+        const offsetX = getOffsetX(event, progressBar);
 
         const tooltipWidth = 50;
         if (offsetX < tooltipWidth / 2) {

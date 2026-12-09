@@ -214,10 +214,21 @@ onUnmounted(() => {
     --color-secondary-bg-for-transparent: rgba(209, 209, 214, 0.28);
     /* 阴影颜色 - 用于卡片、弹窗阴影 */
     --color-box-shadow: rgba(255, 105, 180, 0.2);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --header-offset: 80px;
+    --player-offset: 90px;
 }
 
 * {
-    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+input, textarea, [contenteditable="true"] {
+    user-select: text;
+    -webkit-user-select: text;
 }
 
 body,
@@ -228,6 +239,8 @@ html {
     background-color: #FFF;
     color: var(--text-color);
     height: 100%;
+    min-height: 100dvh;
+    overscroll-behavior: none;
 }
 
 body {
@@ -242,14 +255,17 @@ body {
 
 main {
     height: 100vh;
+    height: 100dvh;
     width: 100%;
     margin: 0;
-    padding-top: 80px;
-    padding-bottom: 150px;
+    padding-top: calc(var(--header-offset) + var(--safe-top));
+    padding-bottom: calc(150px + var(--safe-bottom));
     box-sizing: border-box;
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
 }
 
 .main-content-shell {
@@ -285,7 +301,7 @@ main.side-navigation-main-content {
     width: calc(100% - var(--side-main-width));
     margin-left: var(--side-main-width);
     margin-right: 0;
-    padding-top: 52px;
+    padding-top: calc(52px + var(--safe-top));
 }
 
 main.side-navigation-main-content.collapsed {
@@ -300,7 +316,7 @@ a {
 
 .network-status {
     position: fixed;
-    top: 80px;
+    top: calc(var(--header-offset) + var(--safe-top));
     left: 0;
     right: 0;
     background-color: #ff4757;

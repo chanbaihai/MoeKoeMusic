@@ -1,5 +1,60 @@
 /* Mobile overrides. Component styles are scoped and load later, so rules here use !important. */
 @media (max-width: 768px) {
+    html, body, #app {
+        height: 100%;
+        min-height: 100dvh;
+        overflow: hidden;
+        -webkit-text-size-adjust: 100%;
+    }
+
+    input, select, textarea {
+        font-size: 16px !important;
+    }
+
+    button, a, .control-btn, .extra-btn, .nav-links a, .song-item, .sidebar-item {
+        touch-action: manipulation;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Hide custom overlay scrollbar; native iOS scrolling on .app-main-scroll. */
+    .page-scrollbar {
+        display: none !important;
+    }
+
+    main.app-main-scroll {
+        -webkit-overflow-scrolling: touch !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        touch-action: pan-y !important;
+        overscroll-behavior-y: contain;
+        padding-top: calc(var(--header-offset, 80px) + var(--safe-top, env(safe-area-inset-top, 0px))) !important;
+        padding-bottom: calc(120px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) !important;
+        padding-left: var(--safe-left, env(safe-area-inset-left, 0px));
+        padding-right: var(--safe-right, env(safe-area-inset-right, 0px));
+    }
+
+    .player-container .progress-bar,
+    .lyrics-screen .progress-bar {
+        height: 16px !important;
+        background-clip: content-box !important;
+        padding: 7px 0 !important;
+        box-sizing: border-box !important;
+        touch-action: none !important;
+    }
+    .player-container .progress-bar .progress,
+    .lyrics-screen .progress-bar .progress {
+        height: 2px !important;
+        top: 7px !important;
+    }
+    .player-container .progress-handle,
+    .lyrics-screen .progress-handle {
+        opacity: 1 !important;
+        width: 18px !important;
+        height: 18px !important;
+        touch-action: none !important;
+    }
+
     /* Header */
     .app-header nav.navigation {
         padding: 0 10px !important;
@@ -92,6 +147,8 @@
 
     .lyrics-screen {
         overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y;
     }
 
     /* Play queue */
@@ -230,8 +287,8 @@
         padding-right: 48px !important;
     }
     .location-arrow {
-        right: 8px !important;
-        bottom: 220px !important;
+        right: calc(8px + env(safe-area-inset-right, 0px)) !important;
+        bottom: calc(120px + env(safe-area-inset-bottom, 0px)) !important;
         padding: 8px;
         border-radius: 50%;
         background: var(--background-color, #fff);
@@ -241,6 +298,9 @@
     /* Settings */
     .settings-page {
         flex-direction: column !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
     }
     .settings-page > .settings-sidebar {
         display: flex !important;
@@ -258,6 +318,7 @@
     }
     .settings-page > .settings-content {
         padding: 12px !important;
+        overflow: visible !important;
     }
     .settings-content .setting-card-title {
         word-break: keep-all;
@@ -271,7 +332,12 @@
     .login-page {
         height: auto !important;
         align-items: flex-start !important;
-        padding: 16px 12px !important;
+        padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    .queue-popup {
+        right: 8px !important;
+        bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+        max-height: min(400px, calc(100dvh - 160px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))) !important;
     }
     .login-container a {
         display: inline-block;

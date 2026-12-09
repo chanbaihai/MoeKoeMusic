@@ -286,6 +286,9 @@ button {
 header {
     background-color: var(--header-surface);
     padding: 15px 0;
+    padding-top: calc(15px + var(--safe-top, env(safe-area-inset-top, 0px)));
+    padding-left: var(--safe-left, env(safe-area-inset-left, 0px));
+    padding-right: var(--safe-right, env(safe-area-inset-right, 0px));
     box-shadow: var(--header-shadow);
     position: fixed;
     left: 0;
@@ -479,6 +482,8 @@ header::before {
     align-items: center;
     justify-content: center;
     z-index: 1000;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    box-sizing: border-box;
 }
 
 .modal-content {

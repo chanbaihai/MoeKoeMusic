@@ -4,6 +4,17 @@ export default function useAudioController({ onSongEnd, updateCurrentTime }) {
     const audio = new Audio();
     // 设置 crossOrigin 以支持 Web Audio API 跨域访问
     audio.crossOrigin = 'anonymous';
+    audio.preload = 'auto';
+    audio.playsInline = true;
+    audio.setAttribute('playsinline', '');
+    audio.setAttribute('webkit-playsinline', '');
+    if (typeof navigator !== 'undefined' && navigator.audioSession) {
+        try {
+            navigator.audioSession.type = 'playback';
+        } catch {
+            // Safari 旧版本没有 AudioSession
+        }
+    }
 
     const playing = ref(false);
     const isMuted = ref(false);
