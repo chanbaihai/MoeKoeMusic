@@ -961,6 +961,10 @@ $shadow-soft: 0 10px 24px rgba(0, 0, 0, 0.12);
     .control-btn {
         color: #fff;
     }
+
+    .download-btn.downloaded {
+        color: #7cffb2;
+    }
 }
 
 .progress-bar-container {

@@ -5,7 +5,7 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 import { startService } from 'kugoumusicapi';
 import packageJson from './package.json' with { type: 'json' };
 
-const OFFLINE_HOST = /(^|\.)(kugou\.com|kgimg\.com|kugou\.net|kgidc\.cn|alicdn\.com|aliyuncs\.com|myqcloud\.com)$/i;
+const OFFLINE_HOST = /(^|\.)(kugou\.com|kgimg\.com|kugou\.net|kgidc\.cn|alicdn\.com|aliyuncs\.com|myqcloud\.com|akamaized\.net|bsccdn\.net)$/i;
 
 const { name, version } = packageJson;
 const webPort = Number(process.env.WEB_PORT || 8080);
@@ -23,15 +23,22 @@ if(Number(process.env.set_custom_headers || 1) !== 0) app.use((req, res, next) =
 
 app.use(express.static('dist'));
 
+const readTargetUrl = (req) => {
+	if (typeof req.body?.url === 'string' && req.body.url) return req.body.url;
+	if (typeof req.query.url === 'string' && req.query.url) return req.query.url;
+	return '';
+};
+
 const proxyOfflineAudio = async (req, res) => {
 	try {
-		const raw = typeof req.query.url === 'string' ? req.query.url : '';
+		const raw = readTargetUrl(req);
 		const target = new URL(raw);
 		if (!['http:', 'https:'].includes(target.protocol) || !OFFLINE_HOST.test(target.hostname)) {
-			res.status(403).json({ status: 403, message: 'host not allowed' });
+			res.status(403).json({ status: 403, message: 'host not allowed', host: target.hostname });
 			return;
 		}
 		const upstream = await fetch(target.href, {
+			redirect: 'follow',
 			headers: {
 				'User-Agent': req.headers['user-agent'] || 'Mozilla/5.0',
 				'Referer': 'https://www.kugou.com/',
@@ -53,6 +60,9 @@ const proxyOfflineAudio = async (req, res) => {
 	}
 };
 
+const jsonUrl = express.json({ limit: '32kb' });
+app.post('/api/media/offline', jsonUrl, proxyOfflineAudio);
+app.post('/media/offline', jsonUrl, proxyOfflineAudio);
 app.get('/api/media/offline', proxyOfflineAudio);
 app.get('/media/offline', proxyOfflineAudio);
 

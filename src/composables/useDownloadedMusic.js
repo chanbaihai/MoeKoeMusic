@@ -1,5 +1,6 @@
 import { computed, onMounted, shallowRef } from 'vue';
 import { get } from '../utils/request';
+import { MoeAuthStore } from '../stores/store';
 import {
     deleteDownloadedSongs,
     emitOfflineMusicChanged,
@@ -38,7 +39,39 @@ export const ensureDownloadedHashes = () => {
     return hashesReady;
 };
 
-const isDownloadedHash = (hash) => downloadedHashes.value.has(hash);
+const isDownloadedHash = (hash) => !!hash && downloadedHashes.value.has(hash);
+
+const pickUrl = (response) => {
+    const urls = response?.url;
+    if (Array.isArray(urls) && urls[0]) return urls[0];
+    if (typeof urls === 'string' && urls) return urls;
+    return '';
+};
+
+const requestSongUrl = async (payload) => {
+    try {
+        return await get('/song/url', payload);
+    } catch (error) {
+        return error?.response?.data || null;
+    }
+};
+
+const toSource = (song, response, fallbackUrl = '') => {
+    const url = pickUrl(response) || fallbackUrl;
+    if (!isHttpUrl(url)) return null;
+    return {
+        url,
+        timeLength: response?.timeLength || song.timeLength || 0,
+        extName: response?.extName || song.extName || '',
+        playHash: song.playHash || song.hash,
+        quality: song.resolvedQuality || '',
+        loudnessNormalization: response ? {
+            volume: response.volume || 0,
+            volumeGain: response.volume_gain || 0,
+            volumePeak: response.volume_peak || 1
+        } : (song.loudnessNormalization || null)
+    };
+};
 
 const resolveAudioSource = async (song) => {
     if (isHttpUrl(song.url) && !isBlobUrl(song.url)) {
@@ -52,24 +85,21 @@ const resolveAudioSource = async (song) => {
         };
     }
 
-    const payload = { hash: song.playHash || song.hash };
-    if (song.resolvedQuality) payload.quality = song.resolvedQuality;
-    const response = await get('/song/url', payload);
-    if (response?.status !== 1 || !response.url?.[0]) {
-        throw new Error('Song url unavailable');
+    const hash = song.playHash || song.hash;
+    const isAuth = !!MoeAuthStore()?.isAuthenticated;
+    const payloads = [];
+    if (isAuth && song.resolvedQuality) {
+        payloads.push({ hash, quality: song.resolvedQuality });
     }
-    return {
-        url: response.url[0],
-        timeLength: response.timeLength || song.timeLength || 0,
-        extName: response.extName || '',
-        playHash: song.playHash || song.hash,
-        quality: song.resolvedQuality || '',
-        loudnessNormalization: {
-            volume: response.volume || 0,
-            volumeGain: response.volume_gain || 0,
-            volumePeak: response.volume_peak || 1
-        }
-    };
+    payloads.push({ hash, free_part: 1 });
+    payloads.push({ hash });
+
+    for (const payload of payloads) {
+        const response = await requestSongUrl(payload);
+        const source = toSource(song, response);
+        if (source) return source;
+    }
+    throw new Error('Song url unavailable');
 };
 
 const coverUrlOnly = (img) => {
@@ -77,13 +107,12 @@ const coverUrlOnly = (img) => {
     return img;
 };
 
-export const downloadOnlineSong = async (song, { lyrics = '' } = {}) => {
+export const downloadOnlineSong = async (song, { lyrics = '', liveUrl = '' } = {}) => {
     if (!song?.hash) throw new Error('Missing song hash');
     await ensureDownloadedHashes();
     if (isDownloadedHash(song.hash)) return { already: true };
 
     await requestPersistentStorage();
-    const source = await resolveAudioSource(song);
     const estimate = await estimateStorage();
     if (estimate?.remaining && estimate.remaining < 2 * 1024 * 1024) {
         throw new Error('quota');
@@ -95,13 +124,26 @@ export const downloadOnlineSong = async (song, { lyrics = '' } = {}) => {
     downloadingHash.value = song.hash;
     downloadRatio.value = 0;
 
+    const tryFetch = async (source) => fetchAudioBlob(source.url, {
+        signal: controller.signal,
+        onProgress: (received, total) => {
+            downloadRatio.value = total ? Math.min(1, received / total) : 0;
+        }
+    });
+
     try {
-        const blob = await fetchAudioBlob(source.url, {
-            signal: controller.signal,
-            onProgress: (received, total) => {
-                downloadRatio.value = total ? Math.min(1, received / total) : 0;
-            }
+        let source = await resolveAudioSource({
+            ...song,
+            url: isHttpUrl(liveUrl) ? liveUrl : song.url
         });
+        let blob;
+        try {
+            blob = await tryFetch(source);
+        } catch (error) {
+            if (error?.name === 'AbortError') throw error;
+            source = await resolveAudioSource({ ...song, url: '' });
+            blob = await tryFetch(source);
+        }
         if (estimate?.remaining && blob.size > estimate.remaining) {
             throw new Error('quota');
         }
@@ -159,7 +201,7 @@ export function useDownloadedMusic() {
         void ensureDownloadedHashes();
     });
 
-    const isCurrentDownloading = (hash) => downloadingHash.value === hash;
+    const isCurrentDownloading = (hash) => !!hash && downloadingHash.value === hash;
     const isCurrentDownloaded = (hash) => isDownloadedHash(hash);
 
     return {

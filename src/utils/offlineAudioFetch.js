@@ -25,11 +25,13 @@ const readBlobWithProgress = async (response, onProgress, signal) => {
     return new Blob(chunks, { type: mimeType.split(';')[0] });
 };
 
-const fetchOnce = async (url, onProgress, signal) => {
+const fetchOnce = async (url, { method = 'GET', body, onProgress, signal } = {}) => {
     const response = await fetch(url, {
-        method: 'GET',
+        method,
         cache: 'no-store',
         credentials: 'same-origin',
+        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        body,
         signal
     });
     if (!response.ok) {
@@ -57,23 +59,26 @@ export const fetchAudioBlob = async (audioUrl, { onProgress, signal } = {}) => {
         throw new Error('Invalid audio url');
     }
     const encoded = encodeURIComponent(audioUrl);
-    const candidates = [
-        `/api/media/offline?url=${encoded}`,
-        `/media/offline?url=${encoded}`
+    const payload = JSON.stringify({ url: audioUrl });
+    const attempts = [
+        { url: '/api/media/offline', method: 'POST', body: payload },
+        { url: '/media/offline', method: 'POST', body: payload },
+        { url: `/api/media/offline?url=${encoded}`, method: 'GET' },
+        { url: `/media/offline?url=${encoded}`, method: 'GET' }
     ];
     let lastError = null;
-    for (const proxyUrl of candidates) {
+    for (const attempt of attempts) {
         try {
-            return assertAudioBlob(await fetchOnce(proxyUrl, onProgress, signal));
+            return assertAudioBlob(await fetchOnce(attempt.url, {
+                method: attempt.method,
+                body: attempt.body,
+                onProgress,
+                signal
+            }));
         } catch (error) {
             if (error?.name === 'AbortError') throw error;
             lastError = error;
         }
     }
-    try {
-        return assertAudioBlob(await fetchOnce(audioUrl, onProgress, signal));
-    } catch (error) {
-        if (error?.name === 'AbortError') throw error;
-        throw lastError || error;
-    }
+    throw lastError || new Error('Download failed');
 };

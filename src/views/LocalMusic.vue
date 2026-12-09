@@ -14,15 +14,15 @@
                             <span>{{ currentFolder.name }}</span>
                         </div>
                     </div>
-                    <div class="description">播放栏下载的歌曲会保存在这里。也可选择本地文件夹（iOS 请用下载）。支持 MP3、FLAC、WAV、AAC、OGG、M4A</div>
+                    <div class="description">{{ supportsDirectoryPicker ? '播放栏下载的歌曲会保存在这里，也可以选择本地文件夹。支持 MP3、FLAC、WAV、AAC、OGG、M4A' : '播放栏下载的歌曲会保存在这里。支持 MP3、FLAC、WAV、AAC、OGG、M4A' }}</div>
                     <div class="actions">
                         <button class="primary-btn" @click="addPlaylistToQueue($event)" v-if="musicFiles.length > 0">
                             <i class="fas fa-play"></i> 播放全部
                         </button>
-                        <button class="upload-btn" @click="selectFolder" :disabled="loading">
+                        <button v-if="supportsDirectoryPicker" class="upload-btn" @click="selectFolder" :disabled="loading">
                             <i class="fas fa-folder-open"></i> {{ currentFolder ? '重新选择文件夹' : '选择音乐文件夹' }}
                         </button>
-                        <div class="folder-history-container" v-if="folderHistory.length > 0">
+                        <div class="folder-history-container" v-if="supportsDirectoryPicker && folderHistory.length > 0">
                             <button class="upload-btn" @click="toggleFolderHistory" :disabled="loading">
                                 <i class="fas fa-history"></i> 快速切换
                             </button>
@@ -40,7 +40,7 @@
                                 </div>
                             </div>
                         </div>
-                        <button v-if="currentFolder" class="upload-btn" @click="refreshFolder" :disabled="refreshing">
+                        <button v-if="supportsDirectoryPicker && currentFolder" class="upload-btn" @click="refreshFolder" :disabled="refreshing">
                             <i class="fas fa-sync-alt"></i> 刷新
                         </button>
                     </div>
@@ -171,7 +171,7 @@
             <div v-if="!currentFolder && downloadedTracks.length === 0" class="welcome-state">
                 <img src="/assets/images/empty1.png">
                 <h3>本地音乐</h3>
-                <p>在播放栏点击下载，歌曲会保存在这里；桌面端也可选择本地文件夹</p>
+                <p>在播放栏或歌词页点击下载，歌曲会保存在这里</p>
             </div>
         </div>
 
@@ -658,14 +658,9 @@ const loadFolderHandle = async () => {
     }
 };
 
-// 检查是否支持 File System Access API
-const checkFileSystemSupport = () => {
-    if (!('showDirectoryPicker' in window)) {
-        window.$modal.alert('您的浏览器不支持 File System Access API，请使用 Chrome 86+ 或 Edge 86+');
-        return false;
-    }
-    return true;
-};
+const supportsDirectoryPicker = typeof window !== 'undefined' && 'showDirectoryPicker' in window;
+
+const checkFileSystemSupport = () => supportsDirectoryPicker;
 
 // 加载上次选择的文件夹
 const loadLastFolder = async () => {

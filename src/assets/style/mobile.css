@@ -160,7 +160,8 @@ html.dark, html.dark body {
     .player-bar .extra-controls .extra-btn:has(> .fa-share) {
         display: none !important;
     }
-    .player-bar .extra-controls .download-btn {
+    .player-bar .extra-controls .download-btn,
+    .lyrics-screen .player-controls .download-btn {
         display: inline-flex !important;
     }
 

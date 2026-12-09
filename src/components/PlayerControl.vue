@@ -207,6 +207,15 @@
                         <button class="control-btn like-btn" :title="t('wo-xi-huan')" @click="playlistSelect.toLike()">
                             <i class="fas fa-heart"></i>
                         </button>
+                        <button
+                            class="control-btn download-btn"
+                            :class="{ downloaded: isCurrentDownloaded, downloading: isCurrentDownloading }"
+                            :disabled="!canDownloadCurrent || isCurrentDownloading"
+                            :title="downloadButtonTitle"
+                            @click="downloadCurrentSong"
+                        >
+                            <i :class="isCurrentDownloaded ? 'fas fa-check' : 'fas fa-download'"></i>
+                        </button>
                         <button class="control-btn" :title="t('shang-yi-shou')" @click="playSongFromQueue('previous')">
                             <i class="fas fa-step-backward"></i>
                         </button>
@@ -298,6 +307,7 @@ import QueueList from './QueueList.vue';
 import FullscreenLyricsSettings from './FullscreenLyricsSettings.vue';
 import { useRouter } from 'vue-router';
 import { getCover, getAudioOutputDeviceSignature, share } from '../utils/utils';
+import { isHttpUrl } from '../utils/offlineAudioFetch';
 import { enterLyricsChrome, leaveLyricsChrome } from '../composables/useImmersiveChrome';
 import { useDownloadedMusic } from '../composables/useDownloadedMusic';
 import { get } from '../utils/request';
@@ -419,8 +429,12 @@ const downloadCurrentSong = async () => {
         return;
     }
     try {
+        const liveUrl = isHttpUrl(currentSong.value?.url)
+            ? currentSong.value.url
+            : (isHttpUrl(audio?.src) ? audio.src : '');
         const result = await downloadOnlineSong(currentSong.value, {
-            lyrics: originalLyrics.value || ''
+            lyrics: originalLyrics.value || '',
+            liveUrl
         });
         if (result?.already) {
             window.$message?.success(t('yi-bao-cun-ben-di'));

@@ -4,7 +4,14 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { VitePWA } from '@unplugin-pwa/vite';
 
-const OFFLINE_HOST = /(^|\.)(kugou\.com|kgimg\.com|kugou\.net|kgidc\.cn|alicdn\.com|aliyuncs\.com|myqcloud\.com)$/i;
+const OFFLINE_HOST = /(^|\.)(kugou\.com|kgimg\.com|kugou\.net|kgidc\.cn|alicdn\.com|aliyuncs\.com|myqcloud\.com|akamaized\.net|bsccdn\.net)$/i;
+
+const readRequestBody = (req) => new Promise((resolve) => {
+  const chunks = [];
+  req.on('data', (chunk) => chunks.push(chunk));
+  req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+  req.on('error', () => resolve(''));
+});
 
 const offlineAudioProxy = () => ({
   name: 'offline-audio-proxy',
@@ -16,7 +23,14 @@ const offlineAudioProxy = () => ({
           next();
           return;
         }
-        const raw = new URL(requestUrl, 'http://127.0.0.1').searchParams.get('url') || '';
+        let raw = new URL(requestUrl, 'http://127.0.0.1').searchParams.get('url') || '';
+        if (!raw && req.method === 'POST') {
+          try {
+            raw = JSON.parse(await readRequestBody(req) || '{}').url || '';
+          } catch (_error) {
+            raw = '';
+          }
+        }
         const target = new URL(raw);
         if (!['http:', 'https:'].includes(target.protocol) || !OFFLINE_HOST.test(target.hostname)) {
           res.statusCode = 403;
