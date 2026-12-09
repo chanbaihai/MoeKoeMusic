@@ -6,7 +6,7 @@
         @focusout="handleFocusOut"
     >
         <span class="settings-guide-anchor" aria-hidden="true"></span>
-        <button type="button" class="settings-handle" :title="t('she-zhi')" :aria-label="t('she-zhi')" @mouseenter="openPanel" @focus="openPanel"></button>
+        <button type="button" class="settings-handle" :title="t('she-zhi')" :aria-label="t('she-zhi')" @mouseenter="openPanel" @focus="openPanel" @click="openPanel"></button>
         <div class="settings-panel">
             <div class="settings-row">
                 <span class="settings-label">{{ t('ge-ci-bei-jing') }}</span>

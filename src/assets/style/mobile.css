@@ -1,0 +1,280 @@
+/* Mobile overrides. Component styles are scoped and load later, so rules here use !important. */
+@media (max-width: 768px) {
+    /* Header */
+    .app-header nav.navigation {
+        padding: 0 10px !important;
+        gap: 6px !important;
+    }
+    .app-header nav.navigation > .navigation {
+        display: none !important;
+    }
+    .app-header .nav-links {
+        gap: 2px !important;
+        justify-content: flex-start !important;
+        flex: 1 1 auto !important;
+        min-width: 0;
+    }
+    .app-header .nav-links a {
+        font-size: 15px !important;
+        margin: 0 !important;
+        padding: 6px 6px !important;
+        white-space: nowrap;
+    }
+    .app-header .search-profile {
+        gap: 8px !important;
+        flex: 0 0 auto;
+    }
+    .app-header .search-bar input,
+    .app-header .search-bar input:focus {
+        width: 120px !important;
+        padding: 7px 34px 7px 12px !important;
+    }
+    .app-header .profile,
+    .app-header .profile img {
+        width: 34px !important;
+        height: 34px !important;
+    }
+
+    /* Bottom player bar */
+    .player-container .player-bar {
+        box-sizing: border-box;
+        padding: 6px 8px !important;
+    }
+    .player-bar .album-art {
+        flex: 0 0 44px !important;
+        width: 44px !important;
+        height: 44px !important;
+        margin-right: 8px !important;
+    }
+    .player-bar .album-art img {
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: cover;
+    }
+    .player-bar .song-info {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        margin-right: 4px !important;
+    }
+    .player-bar .song-title-row {
+        display: flex !important;
+        max-width: 100% !important;
+    }
+    .player-bar .controls {
+        flex: 0 0 auto !important;
+    }
+    .player-bar .control-btn {
+        width: 36px !important;
+        height: 36px !important;
+    }
+    .player-bar .extra-controls {
+        flex: 0 0 auto !important;
+        margin-left: 0 !important;
+        gap: 0 !important;
+    }
+    .player-bar .extra-controls .playback-speed,
+    .player-bar .extra-controls .volume-control,
+    .player-bar .extra-controls .extra-btn:has(> .fa-add),
+    .player-bar .extra-controls .extra-btn:has(> .fa-share) {
+        display: none !important;
+    }
+
+    /* Fullscreen lyrics settings drawer handle */
+    .fullscreen-lyrics-settings .settings-handle::after {
+        content: '';
+        position: absolute;
+        top: -10px;
+        bottom: -10px;
+        left: -26px;
+        right: 0;
+    }
+
+    .lyrics-screen {
+        overflow-x: hidden !important;
+    }
+
+    /* Play queue */
+    .queue-popup .queue-play-btn {
+        min-width: 28px;
+        min-height: 28px;
+    }
+    .queue-popup .queue-song-info {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+    .queue-popup .queue-song-title {
+        width: auto !important;
+        max-width: 100%;
+    }
+    .queue-popup .queue-actions {
+        flex: 0 0 auto;
+    }
+    .queue-popup .close-store {
+        box-sizing: border-box;
+        min-width: 28px;
+        padding: 8px 0 !important;
+        margin-left: 2px !important;
+        text-align: center;
+    }
+
+    /* Onboarding guide targets desktop layout */
+    .onboarding-overlay {
+        display: none !important;
+    }
+
+    /* Home / Discover decorations */
+    .section-title .mama,
+    .discover-floating-arona {
+        display: none !important;
+    }
+    .back-to-top {
+        display: none !important;
+    }
+
+    /* Discover */
+    .discover-page {
+        --discover-switch-top: 12px !important;
+    }
+    .main-categories {
+        gap: 2px !important;
+    }
+    .main-categories .main-category-button {
+        flex: 1 1 0 !important;
+        padding: 0 4px !important;
+        font-size: 13px !important;
+    }
+    .song-section {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+    .song-list .result-meta {
+        min-width: 0 !important;
+        padding-right: 0 !important;
+        padding-left: 8px;
+    }
+
+    /* Playlist detail */
+    .detail-sliver-header .cover-art {
+        width: 110px !important;
+        height: 110px !important;
+    }
+    .detail-sliver-header .info {
+        max-width: calc(100% - 126px) !important;
+        min-width: 0 !important;
+    }
+    .detail-sliver-header .title {
+        font-size: 20px !important;
+        white-space: normal !important;
+        display: -webkit-box !important;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+    }
+    .detail-sliver-header .actions {
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+    }
+    .track-list-header {
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+    }
+    .track-list-header .track-list-title {
+        font-size: 18px !important;
+        white-space: nowrap !important;
+        width: auto !important;
+    }
+    .track-list-header .track-list-actions {
+        width: 100% !important;
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+    }
+    .batch-action-container input[type="checkbox"] {
+        width: 18px;
+        height: 18px;
+    }
+    .track-list-actions .search-input {
+        width: auto !important;
+        flex: 1 1 140px !important;
+        min-width: 0 !important;
+    }
+    .track-album,
+    .track-album-header,
+    .track-title-tags {
+        display: none !important;
+    }
+    .track-title-container,
+    .track-title-header {
+        flex: 2 1 0 !important;
+        min-width: 0 !important;
+    }
+    .track-title-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .track-artist,
+    .track-artist-header {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        padding: 0 6px !important;
+    }
+    .track-timelen,
+    .track-timelen-header {
+        flex: 0 0 64px !important;
+        width: 64px !important;
+        justify-content: flex-end;
+        text-align: right;
+        white-space: nowrap;
+    }
+    .track-list .li,
+    .track-list-header-row {
+        padding-right: 48px !important;
+    }
+    .location-arrow {
+        right: 8px !important;
+        bottom: 220px !important;
+        padding: 8px;
+        border-radius: 50%;
+        background: var(--background-color, #fff);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    }
+
+    /* Settings */
+    .settings-page {
+        flex-direction: column !important;
+    }
+    .settings-page > .settings-sidebar {
+        display: flex !important;
+        width: 100% !important;
+        flex: 0 0 auto !important;
+        padding: 6px 0 !important;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+    }
+    .settings-sidebar .sidebar-item {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        margin: 2px 4px !important;
+        padding: 8px 12px !important;
+    }
+    .settings-page > .settings-content {
+        padding: 12px !important;
+    }
+    .settings-content .setting-card-title {
+        word-break: keep-all;
+    }
+    .modal .close-button {
+        min-width: 36px !important;
+        min-height: 36px !important;
+    }
+
+    /* Login */
+    .login-page {
+        height: auto !important;
+        align-items: flex-start !important;
+        padding: 16px 12px !important;
+    }
+    .login-container a {
+        display: inline-block;
+        padding: 8px 4px;
+    }
+}
