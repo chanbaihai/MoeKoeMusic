@@ -59,6 +59,28 @@ const configureAudioSession = () => {
 
 export default function useMediaSession() {
     let actionHandlers = {};
+    let lastPositionState = null;
+
+    const bindSeekTo = (handlers) => {
+        setActionHandler('seekto', (details) => {
+            if (details?.seekTime === undefined) return;
+            if (details?.fastSeek && typeof handlers.seekTo === 'function') {
+                handlers.seekTo(details.seekTime, true);
+                return;
+            }
+            handlers.seekTo?.(details.seekTime);
+        });
+    };
+
+    const restorePositionState = () => {
+        if (!hasMediaSession() || !lastPositionState) return;
+        if (typeof navigator.mediaSession.setPositionState !== 'function') return;
+        try {
+            navigator.mediaSession.setPositionState(lastPositionState);
+        } catch {
+            // iOS 在 metadata 刚更新时可能短暂拒绝 position state
+        }
+    };
 
     const bindActionHandlers = () => {
         if (!hasMediaSession()) return;
@@ -70,12 +92,12 @@ export default function useMediaSession() {
         setActionHandler('play', typeof handlers.play === 'function' ? () => handlers.play() : null);
         setActionHandler('pause', typeof handlers.pause === 'function' ? () => handlers.pause() : null);
 
-        // iOS 同时注册 seek/stop 时，锁屏和控制中心会把上一曲/下一曲换成 ±15 秒
+        // iOS 注册 seekbackward/seekforward 会把上一曲/下一曲换成 ±15 秒；
+        // seekto + setPositionState 才能拖动锁屏进度条，两者可以并存。
         if (appleMobile) {
             setActionHandler('stop', null);
             setActionHandler('seekbackward', null);
             setActionHandler('seekforward', null);
-            setActionHandler('seekto', null);
         } else {
             setActionHandler('stop', typeof handlers.stop === 'function' ? () => handlers.stop() : null);
             setActionHandler('seekbackward', (details) => {
@@ -84,17 +106,9 @@ export default function useMediaSession() {
             setActionHandler('seekforward', (details) => {
                 handlers.seekForward?.(Number(details?.seekOffset) || 10);
             });
-            setActionHandler('seekto', (details) => {
-                if (details?.fastSeek && typeof handlers.seekTo === 'function') {
-                    handlers.seekTo(details.seekTime, true);
-                    return;
-                }
-                if (details?.seekTime !== undefined) {
-                    handlers.seekTo?.(details.seekTime);
-                }
-            });
         }
 
+        bindSeekTo(handlers);
         setActionHandler(
             'previoustrack',
             typeof handlers.playPrevious === 'function' ? () => handlers.playPrevious() : null
@@ -103,6 +117,7 @@ export default function useMediaSession() {
             'nexttrack',
             typeof handlers.playNext === 'function' ? () => handlers.playNext() : null
         );
+        restorePositionState();
     };
 
     const initMediaSession = (handlers = {}) => {
@@ -138,25 +153,28 @@ export default function useMediaSession() {
     const updatePositionState = (currentTime, duration, playbackRate = 1.0) => {
         if (!hasMediaSession()) return;
         if (typeof navigator.mediaSession.setPositionState !== 'function') return;
-        if (isAppleMobile()) return;
 
         const time = Number(currentTime);
         const total = Number(duration);
         const rate = Number(playbackRate) || 1;
         if (!Number.isFinite(time) || !Number.isFinite(total) || total <= 0) return;
 
+        const nextState = {
+            duration: total,
+            playbackRate: rate > 0 ? rate : 1,
+            position: Math.max(0, Math.min(time, total))
+        };
+        lastPositionState = nextState;
+
         try {
-            navigator.mediaSession.setPositionState({
-                duration: total,
-                playbackRate: rate > 0 ? rate : 1,
-                position: Math.max(0, Math.min(time, total))
-            });
+            navigator.mediaSession.setPositionState(nextState);
         } catch (error) {
             console.error('[MediaSession] 更新播放进度失败:', error);
         }
     };
 
     const clearPositionState = () => {
+        lastPositionState = null;
         if (!hasMediaSession() || typeof navigator.mediaSession.setPositionState !== 'function') return;
         try {
             navigator.mediaSession.setPositionState(null);
