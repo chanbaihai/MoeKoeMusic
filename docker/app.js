@@ -1,8 +1,11 @@
 #!/usr/bin/env node
+import { Readable } from 'node:stream';
 import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { startService } from 'kugoumusicapi';
 import packageJson from './package.json' with { type: 'json' };
+
+const OFFLINE_HOST = /(^|\.)((kugou|kgimg)\.com|kugou\.net)$/i;
 
 const { name, version } = packageJson;
 const webPort = Number(process.env.WEB_PORT || 8080);
@@ -23,6 +26,31 @@ app.use(express.static('dist'));
 app.use('/api', createProxyMiddleware({
 	target: `http://127.0.0.1:${apiPort}`
 }));
+
+app.get('/media/offline', async (req, res) => {
+	try {
+		const raw = typeof req.query.url === 'string' ? req.query.url : '';
+		const target = new URL(raw);
+		if (!['http:', 'https:'].includes(target.protocol) || !OFFLINE_HOST.test(target.hostname)) {
+			res.status(403).end();
+			return;
+		}
+		const upstream = await fetch(target.href, {
+			headers: { 'User-Agent': req.headers['user-agent'] || 'MoeKoeMusic' }
+		});
+		if (!upstream.ok || !upstream.body) {
+			res.status(upstream.status || 502).end();
+			return;
+		}
+		res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/octet-stream');
+		const length = upstream.headers.get('content-length');
+		if (length) res.setHeader('Content-Length', length);
+		res.setHeader('Cache-Control', 'no-store');
+		Readable.fromWeb(upstream.body).pipe(res);
+	} catch (_error) {
+		if (!res.headersSent) res.status(502).end();
+	}
+});
 
 app.use((req, res) => {
 	res.status(403).send({ status: 403, message: 'Forbidden' });

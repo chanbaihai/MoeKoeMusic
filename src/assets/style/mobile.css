@@ -1,3 +1,21 @@
+/* Paint the iOS status-bar edge before Vue scoped styles load. */
+html, body {
+    background-color: var(--immersive-chrome-color, var(--background-color, #FFF0F5));
+}
+html.dark, html.dark body {
+    background-color: var(--immersive-chrome-color, var(--background-color, #121212));
+}
+@supports (-webkit-touch-callout: none) {
+    html:not(.standalone) {
+        --ios-overlay-top: 47px;
+    }
+    @media (min-height: 800px) {
+        html:not(.standalone) {
+            --ios-overlay-top: 59px;
+        }
+    }
+}
+
 /* Mobile overrides. Component styles are scoped and load later, so rules here use !important. */
 @media (max-width: 768px) {
     :root {
@@ -166,6 +184,9 @@
     .player-bar .extra-controls .extra-btn:has(> .fa-add),
     .player-bar .extra-controls .extra-btn:has(> .fa-share) {
         display: none !important;
+    }
+    .player-bar .extra-controls .download-btn {
+        display: inline-flex !important;
     }
 
     /* Fullscreen lyrics settings drawer handle */

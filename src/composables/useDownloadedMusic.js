@@ -1,0 +1,178 @@
+import { computed, onMounted, shallowRef } from 'vue';
+import { get } from '../utils/request';
+import {
+    deleteDownloadedSongs,
+    emitOfflineMusicChanged,
+    estimateStorage,
+    getDownloadedHashes,
+    getPlayableDownloadedSong,
+    hasDownloadedSong,
+    listDownloadedMeta,
+    requestPersistentStorage,
+    saveDownloadedSong
+} from '../utils/downloadedMusicDb';
+import { fetchAudioBlob, isBlobUrl, isHttpUrl } from '../utils/offlineAudioFetch';
+
+const downloadedHashes = shallowRef(new Set());
+const downloadingHash = shallowRef('');
+const downloadRatio = shallowRef(0);
+let hashesReady = null;
+let activeAbort = null;
+
+const replaceHashes = (next) => {
+    downloadedHashes.value = new Set(next);
+};
+
+export const ensureDownloadedHashes = () => {
+    if (!hashesReady) {
+        hashesReady = getDownloadedHashes()
+            .then((keys) => {
+                replaceHashes(keys);
+                return downloadedHashes.value;
+            })
+            .catch((error) => {
+                hashesReady = null;
+                throw error;
+            });
+    }
+    return hashesReady;
+};
+
+const isDownloadedHash = (hash) => downloadedHashes.value.has(hash);
+
+const resolveAudioSource = async (song) => {
+    if (isHttpUrl(song.url) && !isBlobUrl(song.url)) {
+        return {
+            url: song.url,
+            timeLength: song.timeLength || 0,
+            extName: song.extName || '',
+            playHash: song.playHash || song.hash,
+            quality: song.resolvedQuality || '',
+            loudnessNormalization: song.loudnessNormalization || null
+        };
+    }
+
+    const payload = { hash: song.playHash || song.hash };
+    if (song.resolvedQuality) payload.quality = song.resolvedQuality;
+    const response = await get('/song/url', payload);
+    if (response?.status !== 1 || !response.url?.[0]) {
+        throw new Error('Song url unavailable');
+    }
+    return {
+        url: response.url[0],
+        timeLength: response.timeLength || song.timeLength || 0,
+        extName: response.extName || '',
+        playHash: song.playHash || song.hash,
+        quality: song.resolvedQuality || '',
+        loudnessNormalization: {
+            volume: response.volume || 0,
+            volumeGain: response.volume_gain || 0,
+            volumePeak: response.volume_peak || 1
+        }
+    };
+};
+
+const coverUrlOnly = (img) => {
+    if (typeof img !== 'string' || !img || isBlobUrl(img)) return '';
+    return img;
+};
+
+export const downloadOnlineSong = async (song, { lyrics = '' } = {}) => {
+    if (!song?.hash) throw new Error('Missing song hash');
+    await ensureDownloadedHashes();
+    if (isDownloadedHash(song.hash)) return { already: true };
+
+    await requestPersistentStorage();
+    const source = await resolveAudioSource(song);
+    const estimate = await estimateStorage();
+    if (estimate?.remaining && estimate.remaining < 2 * 1024 * 1024) {
+        throw new Error('quota');
+    }
+
+    if (activeAbort) activeAbort.abort();
+    const controller = new AbortController();
+    activeAbort = controller;
+    downloadingHash.value = song.hash;
+    downloadRatio.value = 0;
+
+    try {
+        const blob = await fetchAudioBlob(source.url, {
+            signal: controller.signal,
+            onProgress: (received, total) => {
+                downloadRatio.value = total ? Math.min(1, received / total) : 0;
+            }
+        });
+        if (estimate?.remaining && blob.size > estimate.remaining) {
+            throw new Error('quota');
+        }
+
+        const meta = {
+            hash: song.hash,
+            playHash: source.playHash,
+            name: song.name || '',
+            author: song.author || '',
+            album: song.album || '',
+            img: coverUrlOnly(song.img),
+            timeLength: source.timeLength || song.timeLength || 0,
+            mixsongid: Number.isSafeInteger(Number(song.mixsongid)) ? Number(song.mixsongid) : null,
+            quality: source.quality || '',
+            qualityLabel: song.qualityLabel || '',
+            qualityOptions: Array.isArray(song.qualityOptions) ? song.qualityOptions.map((option) => ({ ...option })) : [],
+            extName: source.extName || '',
+            mimeType: blob.type || '',
+            fileSize: blob.size,
+            loudnessNormalization: source.loudnessNormalization || song.loudnessNormalization || null,
+            lyrics: lyrics || '',
+            downloadedAt: Date.now(),
+            source: 'kugou'
+        };
+        await saveDownloadedSong(meta, blob);
+        const next = new Set(downloadedHashes.value);
+        next.add(song.hash);
+        replaceHashes(next);
+        emitOfflineMusicChanged();
+        return { ok: true };
+    } finally {
+        if (activeAbort === controller) activeAbort = null;
+        downloadingHash.value = '';
+        downloadRatio.value = 0;
+    }
+};
+
+export const removeDownloadedSong = async (hash) => {
+    await removeDownloadedSongs([hash]);
+};
+
+export const removeDownloadedSongs = async (hashes) => {
+    const unique = [...new Set((hashes || []).filter(Boolean).map(String))];
+    if (!unique.length) return 0;
+    const removed = await deleteDownloadedSongs(unique);
+    const next = new Set(downloadedHashes.value);
+    unique.forEach((hash) => next.delete(hash));
+    replaceHashes(next);
+    emitOfflineMusicChanged();
+    return removed;
+};
+
+export function useDownloadedMusic() {
+    onMounted(() => {
+        void ensureDownloadedHashes();
+    });
+
+    const isCurrentDownloading = (hash) => downloadingHash.value === hash;
+    const isCurrentDownloaded = (hash) => isDownloadedHash(hash);
+
+    return {
+        downloadedHashes: computed(() => downloadedHashes.value),
+        downloadingHash,
+        downloadRatio,
+        isCurrentDownloading,
+        isCurrentDownloaded,
+        downloadOnlineSong,
+        removeDownloadedSong,
+        removeDownloadedSongs,
+        listDownloadedMeta,
+        getPlayableDownloadedSong,
+        hasDownloadedSong
+    };
+}

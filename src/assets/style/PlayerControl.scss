@@ -540,6 +540,19 @@ $shadow-soft: 0 10px 24px rgba(0, 0, 0, 0.12);
     color: $text-muted;
     transition: color 0.18s ease, transform 0.18s ease;
 
+    &.downloaded {
+        color: var(--color-primary, #ea33e4);
+    }
+
+    &.downloading {
+        opacity: 0.72;
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.45;
+    }
+
     &:hover {
         transform: scale(1.12);
     }

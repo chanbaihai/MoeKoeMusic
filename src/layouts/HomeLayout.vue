@@ -1,5 +1,4 @@
 <template>
-    <div class="ios-chrome-sampler" aria-hidden="true"></div>
     <Header v-if="navigationMode === 'top'" />
     <SidebarNavigation v-else />
     <main
@@ -227,17 +226,6 @@ onUnmounted(() => {
     --header-offset: 80px;
     --header-offset-mobile: 56px;
     --player-offset: 90px;
-}
-
-.ios-chrome-sampler {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 8px;
-    z-index: 8;
-    pointer-events: none;
-    background-color: var(--immersive-chrome-color, var(--background-color));
 }
 
 * {

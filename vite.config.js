@@ -1,11 +1,55 @@
 // vite.config.js
+import { Readable } from 'node:stream';
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { VitePWA } from '@unplugin-pwa/vite';
 
+const OFFLINE_HOST = /(^|\.)((kugou|kgimg)\.com|kugou\.net)$/i;
+
+const offlineAudioProxy = () => ({
+  name: 'offline-audio-proxy',
+  configureServer(server) {
+    server.middlewares.use(async (req, res, next) => {
+      try {
+        const requestUrl = req.url || '';
+        if (!requestUrl.startsWith('/media/offline')) {
+          next();
+          return;
+        }
+        const raw = new URL(requestUrl, 'http://127.0.0.1').searchParams.get('url') || '';
+        const target = new URL(raw);
+        if (!['http:', 'https:'].includes(target.protocol) || !OFFLINE_HOST.test(target.hostname)) {
+          res.statusCode = 403;
+          res.end();
+          return;
+        }
+        const upstream = await fetch(target.href, {
+          headers: { 'User-Agent': req.headers['user-agent'] || 'MoeKoeMusic' }
+        });
+        if (!upstream.ok || !upstream.body) {
+          res.statusCode = upstream.status || 502;
+          res.end();
+          return;
+        }
+        res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/octet-stream');
+        const length = upstream.headers.get('content-length');
+        if (length) res.setHeader('Content-Length', length);
+        res.setHeader('Cache-Control', 'no-store');
+        Readable.fromWeb(upstream.body).pipe(res);
+      } catch (_error) {
+        if (!res.headersSent) {
+          res.statusCode = 502;
+          res.end();
+        }
+      }
+    });
+  }
+});
+
 export default defineConfig({
   plugins: [
     vue(),
+    offlineAudioProxy(),
     VitePWA({
       registerType: 'autoUpdate',
       devOptions: {

@@ -1,5 +1,6 @@
 import { ref, nextTick } from 'vue';
 import { get } from '../../utils/request';
+import { getDownloadedMeta } from '../../utils/downloadedMusicDb';
 
 export default function useLyricsHandler(t) {
     const lyricsData = ref([]);
@@ -51,6 +52,17 @@ export default function useLyricsHandler(t) {
             }
 
             console.log('[LyricsHandler] 请求歌词……');
+            const offlineMeta = await getDownloadedMeta(hash);
+            if (requestId !== activeLyricsRequestId) {
+                return false;
+            }
+            if (offlineMeta?.lyrics) {
+                const settings = JSON.parse(localStorage.getItem('settings') || '{}');
+                parseLyrics(offlineMeta.lyrics, settings?.lyricsTranslation !== 'off');
+                originalLyrics.value = offlineMeta.lyrics;
+                centerFirstLine();
+                return true;
+            }
             const lyricSearchResponse = await get(`/search/lyric?hash=${hash}`);
             if (requestId !== activeLyricsRequestId) {
                 return false;

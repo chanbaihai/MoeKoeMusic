@@ -79,6 +79,15 @@
                         </div>
                     </transition>
                 </div>
+                <button
+                    class="extra-btn download-btn"
+                    :class="{ downloaded: isCurrentDownloaded, downloading: isCurrentDownloading }"
+                    :disabled="!canDownloadCurrent || isCurrentDownloading"
+                    :title="downloadButtonTitle"
+                    @click="downloadCurrentSong"
+                >
+                    <i :class="isCurrentDownloaded ? 'fas fa-check' : 'fas fa-download'"></i>
+                </button>
                 <button class="extra-btn" :title="t('wo-xi-huan')" @click="playlistSelect.toLike()"><i
                         class="fas fa-heart"></i></button>
                 <button class="extra-btn" :title="t('shou-cang-zhi')" @click="playlistSelect.fetchPlaylists()"><i
@@ -290,6 +299,7 @@ import FullscreenLyricsSettings from './FullscreenLyricsSettings.vue';
 import { useRouter } from 'vue-router';
 import { getCover, getAudioOutputDeviceSignature, getImageEdgeColor, share } from '../utils/utils';
 import { enterLyricsChrome, leaveLyricsChrome } from '../composables/useImmersiveChrome';
+import { useDownloadedMusic } from '../composables/useDownloadedMusic';
 import { get } from '../utils/request';
 import { createTeamEventPopup, actions as teamEventActions } from '@/utils/teamEvent';
 
@@ -381,9 +391,51 @@ const easterEggImage = computed(() => {
 });
 
 const easterEggClass = computed(() => easterEggImage.value?.class || '');
+const {
+    downloadRatio,
+    isCurrentDownloading: isHashDownloading,
+    isCurrentDownloaded: isHashDownloaded,
+    downloadOnlineSong
+} = useDownloadedMusic();
 const canSwitchQuality = computed(() => {
     return !!currentSong.value?.hash && !currentSong.value?.isLocal && !currentSong.value?.isCloud;
 });
+const canDownloadCurrent = computed(() => {
+    return !!currentSong.value?.hash && !isLocalSong(currentSong.value) && !currentSong.value?.isCloud;
+});
+const isCurrentDownloaded = computed(() => isHashDownloaded(currentSong.value?.hash));
+const isCurrentDownloading = computed(() => isHashDownloading(currentSong.value?.hash));
+const downloadButtonTitle = computed(() => {
+    if (isCurrentDownloading.value) {
+        return `${t('zheng-zai-xia-zai')} ${Math.round((downloadRatio.value || 0) * 100)}%`;
+    }
+    if (isCurrentDownloaded.value) return t('yi-bao-cun-ben-di');
+    return t('xia-zai-ge-qu');
+});
+const downloadCurrentSong = async () => {
+    if (!canDownloadCurrent.value || isCurrentDownloading.value) return;
+    if (isCurrentDownloaded.value) {
+        window.$message?.success(t('yi-bao-cun-ben-di'));
+        return;
+    }
+    try {
+        const result = await downloadOnlineSong(currentSong.value, {
+            lyrics: originalLyrics.value || ''
+        });
+        if (result?.already) {
+            window.$message?.success(t('yi-bao-cun-ben-di'));
+            return;
+        }
+        window.$message?.success(t('yi-bao-cun-ben-di'));
+    } catch (error) {
+        if (error?.message === 'quota') {
+            window.$message?.error(t('kong-jian-bu-zu'));
+            return;
+        }
+        console.error('[PlayerControl] 下载歌曲失败:', error);
+        window.$message?.error(t('xia-zai-shi-bai'));
+    }
+};
 const isCurrentQualityOption = (option) => {
     return currentSong.value?.resolvedQuality === option.value && currentSong.value?.playHash === option.hash;
 };
@@ -1100,13 +1152,19 @@ const playSong = async (song) => {
         originalLyrics.value = '';
         isLyrics = undefined;
         lastLyricsRetryAt = 0;
-        if(isLocalSong(song)) {
+        if(isLocalSong(song) || song.isDownloaded || isBlobUrl(song.url)) {
             const { file, handle, ...savedLocalSong } = currentSong.value;
             localStorage.setItem('current_song', JSON.stringify({
                 ...savedLocalSong,
-                url: ''
+                url: '',
+                isDownloaded: !!song.isDownloaded
             }));
             window.electron?.ipcRenderer?.send('current-song-updated');
+            if (isLocalSong(song) && !song.isDownloaded) return;
+            getVip();
+            getCurrentLyrics();
+            const highlightHash = currentSong.value.hash;
+            getMusicHighlights(highlightHash, () => currentSong.value?.hash === highlightHash);
             return;
         }
         // 保存当前歌曲到本地存储
@@ -1171,6 +1229,18 @@ const resumePlayback = async () => {
                     }
                     return false;
                 }
+            } else if (currentSong.value.isDownloaded) {
+                const result = await addSongToQueue(
+                    currentSong.value.hash,
+                    currentSong.value.name,
+                    currentSong.value.img,
+                    currentSong.value.author
+                );
+                if (result && result.song) {
+                    await playSong(result.song);
+                    return true;
+                }
+                return false;
             } else {
                 console.log('[PlayerControl] 歌曲不在队列中，播放下一首');
                 playSongFromQueue('next');

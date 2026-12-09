@@ -7,14 +7,14 @@
             <div class="info" :style="infoStyle">
                 <h1 class="title" :style="titleStyle">本地音乐</h1>
                 <div class="expanded-info" :style="detailsStyle">
-                    <p class="subtitle">本地歌曲数: {{ musicFiles.length }}</p>
+                    <p class="subtitle">本地歌曲数: {{ musicFiles.length }}（含已下载 {{ downloadedTracks.length }}）</p>
                     <div class="folder-info" v-if="currentFolder">
                         <div class="folder-path">
                             <i class="fas fa-folder"></i>
                             <span>{{ currentFolder.name }}</span>
                         </div>
                     </div>
-                    <div class="description">这里存放着你授权的文件夹中的歌曲，支持 MP3、FLAC、WAV、AAC、OGG、M4A 等格式</div>
+                    <div class="description">播放栏下载的歌曲会保存在这里。也可选择本地文件夹（iOS 请用下载）。支持 MP3、FLAC、WAV、AAC、OGG、M4A</div>
                     <div class="actions">
                         <button class="primary-btn" @click="addPlaylistToQueue($event)" v-if="musicFiles.length > 0">
                             <i class="fas fa-play"></i> 播放全部
@@ -69,10 +69,17 @@
                             <span v-if="selectedTracks.length > 0" class="selected-count">{{ selectedTracks.length
                                 }}</span>
                         </button>
-                        <div v-if="batchSelectionMode && isBatchMenuVisible && selectedTracks.length > 0"
-                            class="batch-actions-menu">
+                        <div v-if="batchSelectionMode && isBatchMenuVisible" class="batch-actions-menu">
                             <ul>
-                                <li @click="appendSelectedToQueue"><i class="fas fa-list"></i> 添加到播放列表</li>
+                                <li v-if="selectedTracks.length > 0" @click="appendSelectedToQueue">
+                                    <i class="fas fa-list"></i> 添加到播放列表
+                                </li>
+                                <li v-if="downloadedTracks.length > 0" @click="selectDownloadedTracks">
+                                    <i class="fas fa-check-double"></i> 全选已下载
+                                </li>
+                                <li v-if="selectedDownloadedCount > 0" class="danger" @click="removeSelectedOfflineTracks">
+                                    <i class="fas fa-trash-alt"></i> 删除已下载 ({{ selectedDownloadedCount }})
+                                </li>
                             </ul>
                         </div>
                     </div>
@@ -141,6 +148,10 @@
                         <div class="track-album" :title="item.album">{{ item.album }}</div>
                         <div class="track-size" :title="item.filesize">{{ item.filesize }}</div>
                         <div class="track-timelen">
+                            <button v-if="item.isDownloaded && !batchSelectionMode" class="offline-remove-btn" title="删除本地"
+                                @click.stop="removeOfflineTrack(item)">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
                             <button v-if="props.playerControl?.currentSong.name == item.name && listMode === 'list'"
                                 class="queue-play-btn fas fa-music"></button>
                             {{ formatDuration(item.duration) }}
@@ -157,10 +168,10 @@
             </div>
 
             <!-- 欢迎状态 -->
-            <div v-if="!currentFolder" class="welcome-state">
+            <div v-if="!currentFolder && downloadedTracks.length === 0" class="welcome-state">
                 <img src="/assets/images/empty1.png">
-                <h3>欢迎使用MoeKoe Music</h3>
-                <p>请选择并授权以访问您的本地音乐文件夹</p>
+                <h3>本地音乐</h3>
+                <p>在播放栏点击下载，歌曲会保存在这里；桌面端也可选择本地文件夹</p>
             </div>
         </div>
 
@@ -188,15 +199,21 @@ import PageScrollbar from '../components/PageScrollbar.vue';
 import BackToTop from '../components/BackToTop.vue';
 import { parseBlob } from 'music-metadata';
 import { useStickyDetailHeader } from '@/composables/useStickyDetailHeader';
+import { useMusicQueueStore } from '@/stores/musicQueue';
+import { listDownloadedMeta } from '@/utils/downloadedMusicDb';
+import { removeDownloadedSong, removeDownloadedSongs } from '@/composables/useDownloadedMusic';
 
 // Props
 const props = defineProps({
     playerControl: Object
 });
+const musicQueueStore = useMusicQueueStore();
 
 // 通用状态
 const currentFolder = shallowRef(null);
 const currentFolderId = ref('');
+const folderTracks = ref([]);
+const downloadedTracks = ref([]);
 const musicFiles = ref([]);
 const filteredTracks = ref([]);
 const searchQuery = ref('');
@@ -242,6 +259,9 @@ const coverUrls = new Map();
 const isAllSelected = computed(() => {
     return selectedTracks.value.length === filteredTracks.value.length && filteredTracks.value.length > 0;
 });
+const selectedDownloadedCount = computed(() => selectedTracks.value.reduce((count, index) => {
+    return filteredTracks.value[index]?.isDownloaded ? count + 1 : count;
+}, 0));
 
 const {
     headerStyle,
@@ -258,11 +278,14 @@ const {
 
 onMounted(() => {
     loadLastFolder();
+    void loadDownloadedTracks();
     document.addEventListener('click', handleClickOutside);
+    window.addEventListener('offline-music-changed', loadDownloadedTracks);
 });
 
 onBeforeUnmount(() => {
     document.removeEventListener('click', handleClickOutside);
+    window.removeEventListener('offline-music-changed', loadDownloadedTracks);
     releaseCoverUrls();
 });
 
@@ -355,11 +378,46 @@ const sortMusicFiles = (files) => {
     return files;
 };
 
+const toDownloadedTrack = (meta) => ({
+    cacheKey: `offline:${meta.hash}`,
+    hash: meta.hash,
+    name: meta.name,
+    displayName: meta.name,
+    author: meta.author || '未知艺术家',
+    album: meta.album || '已下载',
+    cover: meta.img || DEFAULT_COVER,
+    size: meta.fileSize || 0,
+    filesize: formatFileSize(meta.fileSize || 0),
+    duration: (meta.timeLength || 0) / 1000,
+    timelen: meta.timeLength || 0,
+    isDownloaded: true,
+    qualityInfo: meta.qualityLabel ? { text: meta.qualityLabel, class: 'hq-icon' } : null
+});
+
+const rebuildVisibleTracks = () => {
+    const merged = [...downloadedTracks.value, ...folderTracks.value];
+    musicFiles.value = merged;
+    if (searchQuery.value) {
+        searchTracks();
+        return;
+    }
+    filteredTracks.value = merged;
+};
+
+const loadDownloadedTracks = async () => {
+    try {
+        const metas = await listDownloadedMeta();
+        downloadedTracks.value = metas.map(toDownloadedTrack);
+        rebuildVisibleTracks();
+    } catch (error) {
+        console.error('[LocalMusic] 读取已下载歌曲失败:', error);
+    }
+};
+
 const applyMusicFiles = (tracks) => {
     releaseCoverUrls();
-    const files = sortMusicFiles(tracks.map(createRuntimeTrack));
-    musicFiles.value = files;
-    filteredTracks.value = files;
+    folderTracks.value = sortMusicFiles(tracks.map(createRuntimeTrack));
+    rebuildVisibleTracks();
 };
 
 const loadMusicCache = async (folderId) => {
@@ -884,12 +942,50 @@ const getQualityInfo = (extension, bitrate, sampleRate) => {
 const playSong = async (item) => {
     try {
         console.log('[LocalMusic] 开始播放本地音乐:', item.name);
-        if (props.playerControl) {
-            await props.playerControl.addLocalMusicToQueue(item);
+        if (!props.playerControl) return;
+        if (item.isDownloaded) {
+            await props.playerControl.addSongToQueue(item.hash, item.name, item.cover, item.author);
+            return;
         }
+        await props.playerControl.addLocalMusicToQueue(item);
     } catch (error) {
         console.error('[LocalMusic] 播放本地音乐失败:', error);
         window.$modal?.alert('播放失败: ' + error.message);
+    }
+};
+
+const removeOfflineTrack = async (item) => {
+    try {
+        await removeDownloadedSong(item.hash);
+        await loadDownloadedTracks();
+    } catch (error) {
+        console.error('[LocalMusic] 删除已下载歌曲失败:', error);
+        window.$message?.error('删除失败');
+    }
+};
+
+const removeSelectedOfflineTracks = async () => {
+    const selectedSongs = selectedTracks.value
+        .map((index) => filteredTracks.value[index])
+        .filter((track) => track?.isDownloaded && track.hash);
+    if (!selectedSongs.length) {
+        window.$message?.warning('请先勾选已下载的缓存歌曲');
+        return;
+    }
+    const confirmed = await window.$modal?.confirm(`确定删除选中的 ${selectedSongs.length} 首已下载歌曲？删除后需要重新下载。`);
+    if (!confirmed) return;
+    window.$modal?.showLoading();
+    try {
+        await removeDownloadedSongs(selectedSongs.map((track) => track.hash));
+        await loadDownloadedTracks();
+        window.$message?.success(`已删除 ${selectedSongs.length} 首缓存歌曲`);
+        selectedTracks.value = [];
+        isBatchMenuVisible.value = false;
+    } catch (error) {
+        console.error('[LocalMusic] 批量删除已下载歌曲失败:', error);
+        window.$message?.error('批量删除失败');
+    } finally {
+        window.$modal?.hideLoading();
     }
 };
 
@@ -911,9 +1007,29 @@ const addPlaylistToQueue = async (event, append = false) => {
         flyingNotes.value = flyingNotes.value.filter(n => n.id !== note.id);
     }, 1500);
 
-    if (props.playerControl) {
-        console.log('[LocalMusic] 添加本地播放列表到队列:', filteredTracks.value.length, '首歌曲');
-        await props.playerControl.addLocalPlaylistToQueue(filteredTracks.value, append);
+    if (!props.playerControl) return;
+    const downloaded = filteredTracks.value.filter((track) => track.isDownloaded);
+    const folderItems = filteredTracks.value.filter((track) => !track.isDownloaded);
+    console.log('[LocalMusic] 添加本地播放列表到队列:', filteredTracks.value.length, '首歌曲');
+    if (downloaded.length) {
+        const first = downloaded[0];
+        await props.playerControl.addSongToQueue(first.hash, first.name, first.cover, first.author);
+        const queued = new Set(musicQueueStore.queue.map((song) => song.hash));
+        for (const track of downloaded.slice(1)) {
+            if (queued.has(track.hash)) continue;
+            queued.add(track.hash);
+            musicQueueStore.addSong({
+                hash: track.hash,
+                name: track.name,
+                img: track.cover,
+                author: track.author,
+                timeLength: track.timelen,
+                isDownloaded: true
+            });
+        }
+    }
+    if (folderItems.length) {
+        await props.playerControl.addLocalPlaylistToQueue(folderItems, append || downloaded.length > 0);
     }
 };
 
@@ -1058,6 +1174,14 @@ const toggleSelectAll = () => {
     } else {
         selectedTracks.value = Array.from({ length: filteredTracks.value.length }, (_, i) => i);
     }
+};
+
+const selectDownloadedTracks = () => {
+    selectedTracks.value = filteredTracks.value.reduce((indexes, track, index) => {
+        if (track.isDownloaded) indexes.push(index);
+        return indexes;
+    }, []);
+    isBatchMenuVisible.value = true;
 };
 
 // 根据字段排序
@@ -1420,6 +1544,10 @@ const getSortIconClass = (field) => {
 
         &:hover {
             background-color: #f0f0f0;
+        }
+
+        &.danger {
+            color: #ff4757;
         }
     }
 }
@@ -1845,5 +1973,17 @@ const getSortIconClass = (field) => {
     100% {
         transform: rotate(360deg);
     }
+}
+
+.offline-remove-btn {
+    border: 0;
+    background: transparent;
+    color: var(--text-color-secondary, #999);
+    padding: 6px;
+    margin-right: 4px;
+}
+
+.offline-remove-btn:active {
+    color: #ff4757;
 }
 </style>

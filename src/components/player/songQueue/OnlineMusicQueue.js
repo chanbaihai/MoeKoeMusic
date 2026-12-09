@@ -1,6 +1,7 @@
 import { get } from '../../../utils/request';
 import { isRiskError } from '../../../utils/riskVerify';
 import { MoeAuthStore } from '../../../stores/store';
+import { getPlayableDownloadedSong } from '../../../utils/downloadedMusicDb';
 
 const QUALITY_LEVELS = ['128', '320', 'flac', 'high', 'viper_atmos', 'viper_clear', 'viper_tape'];
 const QUALITY_LABELS = {
@@ -93,6 +94,48 @@ export default function useOnlineMusicQueue(t, musicQueueStore, currentSong, tim
 
         try {
             clearTimeout(timeoutId.value);
+
+            if (!qualityOverride) {
+                const offlineSong = await getPlayableDownloadedSong(hash);
+                if (isStaleRequest()) return { stale: true };
+                if (offlineSong) {
+                    const song = {
+                        id: musicQueueStore.queue.length + 1,
+                        hash: offlineSong.hash,
+                        playHash: offlineSong.playHash || offlineSong.hash,
+                        resolvedQuality: offlineSong.quality || '',
+                        qualityLabel: offlineSong.qualityLabel || '',
+                        qualityOptions: Array.isArray(offlineSong.qualityOptions) ? offlineSong.qualityOptions : [],
+                        mixsongid: offlineSong.mixsongid || previousMixSongId,
+                        name: offlineSong.name || name,
+                        img: offlineSong.img || img,
+                        author: offlineSong.author || author,
+                        album: offlineSong.album || '',
+                        timeLength: offlineSong.timeLength || 0,
+                        url: offlineSong.url,
+                        isDownloaded: true,
+                        loudnessNormalization: offlineSong.loudnessNormalization || null
+                    };
+                    currentSong.value = { ...currentSong.value, ...song };
+                    if (isReset) {
+                        localStorage.setItem('player_progress', 0);
+                    }
+                    const existingSongIndex = musicQueueStore.queue.findIndex((item) => item.hash === hash);
+                    if (existingSongIndex === -1) {
+                        const currentIndex = musicQueueStore.queue.findIndex((item) => item.hash == currentSongHash);
+                        if (currentIndex !== -1) {
+                            musicQueueStore.queue.splice(currentIndex + 1, 0, song);
+                        } else {
+                            musicQueueStore.addSong(song);
+                        }
+                    } else {
+                        currentSong.value = song;
+                    }
+                    console.log('[SongQueue] 使用本地离线音频:', hash);
+                    return { song };
+                }
+            }
+
             currentSong.value.author = author;
             currentSong.value.name = name;
             currentSong.value.img = img;
@@ -102,6 +145,7 @@ export default function useOnlineMusicQueue(t, musicQueueStore, currentSong, tim
             currentSong.value.qualityLabel = '';
             currentSong.value.qualityOptions = [];
             currentSong.value.mixsongid = previousMixSongId;
+            currentSong.value.isDownloaded = false;
 
             console.log('[SongQueue] 获取歌曲:', hash, name);
 

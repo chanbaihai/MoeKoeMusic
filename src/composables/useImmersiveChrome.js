@@ -45,6 +45,16 @@ export const applyImmersiveChromeInsets = () => {
     if (isStandaloneDisplay()) root.classList.add('standalone');
 };
 
+const paintStatusBleed = (color) => {
+    const bleed = document.getElementById('ios-status-bleed');
+    if (!bleed) return;
+    bleed.style.backgroundColor = color;
+    const previous = bleed.style.minHeight;
+    bleed.style.minHeight = '13px';
+    void bleed.offsetHeight;
+    bleed.style.minHeight = previous || '12px';
+};
+
 export const setImmersiveChromeColor = (color) => {
     if (typeof document === 'undefined') return;
     const next = color || readPageBackground();
@@ -53,6 +63,7 @@ export const setImmersiveChromeColor = (color) => {
     root.style.backgroundColor = next;
     if (document.body) document.body.style.backgroundColor = next;
     syncBrowserThemeColor(next);
+    paintStatusBleed(next);
     void root.offsetHeight;
 };
 
