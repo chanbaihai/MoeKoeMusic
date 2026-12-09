@@ -297,7 +297,7 @@ import PlaylistSelectModal from './PlaylistSelectModal.vue';
 import QueueList from './QueueList.vue';
 import FullscreenLyricsSettings from './FullscreenLyricsSettings.vue';
 import { useRouter } from 'vue-router';
-import { getCover, getAudioOutputDeviceSignature, getImageEdgeColor, share } from '../utils/utils';
+import { getCover, getAudioOutputDeviceSignature, share } from '../utils/utils';
 import { enterLyricsChrome, leaveLyricsChrome } from '../composables/useImmersiveChrome';
 import { useDownloadedMusic } from '../composables/useDownloadedMusic';
 import { get } from '../utils/request';
@@ -355,10 +355,10 @@ const lyricsBackgroundImages = computed(() => {
 });
 const lyricsBackgroundStyle = computed(() => {
     if (lyricsBackground.value === 'off') {
-        return { background: 'var(--immersive-chrome-color, var(--secondary-color))' };
+        return { background: 'var(--secondary-color)' };
     }
     if (lyricsBackground.value === 'cover') {
-        return { backgroundColor: 'var(--immersive-chrome-color, #161616)' };
+        return { backgroundColor: '#161616' };
     }
 
     return { backgroundImage: `url(${lyricsDefaultBackgroundImage.value})` };
@@ -894,28 +894,12 @@ watch(() => [lyricsBackground.value, showLyrics.value], () => {
     stopLyricsBackgroundCarousel();
 });
 
-let lyricsChromeRequestId = 0;
-const syncLyricsChrome = async () => {
+const syncLyricsChrome = () => {
     if (!showLyrics.value) {
         leaveLyricsChrome();
         return;
     }
-    const requestId = ++lyricsChromeRequestId;
-    const cover = lyricsBackgroundImages.value[lyricsBackgroundImageIndex.value]
-        || lyricsBackgroundImages.value[0]
-        || currentSong.value?.img;
-    if (cover && lyricsBackground.value !== 'off') {
-        try {
-            const color = await getImageEdgeColor(cover, 'top');
-            if (requestId !== lyricsChromeRequestId || !showLyrics.value) return;
-            enterLyricsChrome(color);
-            return;
-        } catch (_error) {
-            /* CORS or decode failure — keep a dark chrome that still matches the overlay. */
-        }
-    }
-    if (requestId !== lyricsChromeRequestId || !showLyrics.value) return;
-    enterLyricsChrome('#161616');
+    enterLyricsChrome();
 };
 
 watch(

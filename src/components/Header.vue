@@ -284,9 +284,8 @@ button {
 }
 
 header {
-    background-color: var(--immersive-chrome-color, var(--header-surface));
+    background-color: var(--header-surface, var(--background-color));
     padding: 15px 0;
-    padding-top: calc(15px + var(--chrome-top, var(--safe-top, env(safe-area-inset-top, 0px))));
     padding-left: var(--safe-left, env(safe-area-inset-left, 0px));
     padding-right: var(--safe-right, env(safe-area-inset-right, 0px));
     box-shadow: var(--header-shadow);

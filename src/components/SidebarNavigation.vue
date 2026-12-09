@@ -402,7 +402,7 @@ watch(() => MoeAuth.isAuthenticated, (isAuthenticated) => {
 .side-navigation {
     position: fixed;
     inset: 0 auto calc(78px + env(safe-area-inset-bottom, 0px)) 0;
-    padding-top: var(--chrome-top, env(safe-area-inset-top, 0px));
+    padding-top: 0;
     width: 226px;
     z-index: 100;
     display: flex;
@@ -424,12 +424,12 @@ watch(() => MoeAuth.isAuthenticated, (isAuthenticated) => {
     top: 0;
     left: 226px;
     right: 0;
-    height: calc(52px + var(--chrome-top, env(safe-area-inset-top, 0px)));
+    height: 52px;
     z-index: 25;
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: var(--chrome-top, env(safe-area-inset-top, 0px)) 24px 0 16px;
+    padding: 0 24px 0 16px;
     background: var(--side-surface);
     border-bottom: 1px solid var(--side-border);
     transition: left 0.2s ease;

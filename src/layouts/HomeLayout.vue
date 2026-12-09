@@ -221,7 +221,7 @@ onUnmounted(() => {
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
     --ios-overlay-top: 0px;
-    --chrome-top: max(var(--safe-top), var(--ios-overlay-top));
+    --chrome-top: 0px;
     --immersive-chrome-color: var(--background-color);
     --header-offset: 80px;
     --header-offset-mobile: 56px;
@@ -242,7 +242,7 @@ html {
     margin: 0;
     padding: 0;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-    background-color: var(--immersive-chrome-color, var(--background-color, #FFF0F5));
+    background-color: var(--background-color, #FFF0F5);
     color: var(--text-color);
     height: 100%;
     min-height: 100dvh;
@@ -264,7 +264,7 @@ main {
     height: 100dvh;
     width: 100%;
     margin: 0;
-    padding-top: calc(var(--header-offset) + var(--chrome-top));
+    padding-top: var(--header-offset);
     padding-bottom: calc(150px + var(--safe-bottom));
     box-sizing: border-box;
     overflow-y: auto;
@@ -307,7 +307,7 @@ main.side-navigation-main-content {
     width: calc(100% - var(--side-main-width));
     margin-left: var(--side-main-width);
     margin-right: 0;
-    padding-top: calc(52px + var(--chrome-top));
+    padding-top: 52px;
 }
 
 main.side-navigation-main-content.collapsed {
@@ -322,7 +322,7 @@ a {
 
 .network-status {
     position: fixed;
-    top: calc(var(--header-offset) + var(--chrome-top));
+    top: var(--header-offset);
     left: 0;
     right: 0;
     background-color: #ff4757;

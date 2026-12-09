@@ -672,7 +672,7 @@ $shadow-soft: 0 10px 24px rgba(0, 0, 0, 0.12);
     position: fixed;
     inset: 0;
     z-index: 100;
-    background-color: var(--immersive-chrome-color, #161616);
+    background-color: #161616;
     background-repeat: no-repeat;
     background-position: center top;
     background-size: cover;
@@ -704,14 +704,13 @@ $shadow-soft: 0 10px 24px rgba(0, 0, 0, 0.12);
     display: flex;
     justify-content: space-between;
     padding: 20px;
-    padding-top: calc(20px + var(--chrome-top, env(safe-area-inset-top, 0px)));
     padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
     padding-left: calc(20px + env(safe-area-inset-left, 0px));
     padding-right: calc(20px + env(safe-area-inset-right, 0px));
     background: linear-gradient(
         to bottom,
         rgba(16, 16, 16, 0.12) 0,
-        rgba(16, 16, 16, 0.42) calc(var(--chrome-top, 0px) + 48px),
+        rgba(16, 16, 16, 0.42) 48px,
         rgba(16, 16, 16, 0.62) 100%
     );
     z-index: 1;
@@ -721,7 +720,7 @@ $shadow-soft: 0 10px 24px rgba(0, 0, 0, 0.12);
         background: linear-gradient(
             to bottom,
             rgba(0, 0, 0, 0.08) 0,
-            rgba(0, 0, 0, 0.28) calc(var(--chrome-top, 0px) + 48px),
+            rgba(0, 0, 0, 0.28) 48px,
             rgba(16, 16, 16, 0.55) 42%,
             rgba(16, 16, 16, 0.76) 100%
         );
@@ -760,7 +759,7 @@ $shadow-soft: 0 10px 24px rgba(0, 0, 0, 0.12);
 
 .close-btn {
     position: absolute;
-    top: calc(12px + var(--chrome-top, env(safe-area-inset-top, 0px)));
+    top: 12px;
     right: calc(16px + env(safe-area-inset-right, 0px));
     width: 28px;
     height: 28px;

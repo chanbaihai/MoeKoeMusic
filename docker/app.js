@@ -5,7 +5,7 @@ import { createProxyMiddleware } from 'http-proxy-middleware';
 import { startService } from 'kugoumusicapi';
 import packageJson from './package.json' with { type: 'json' };
 
-const OFFLINE_HOST = /(^|\.)((kugou|kgimg)\.com|kugou\.net)$/i;
+const OFFLINE_HOST = /(^|\.)(kugou\.com|kgimg\.com|kugou\.net|kgidc\.cn|alicdn\.com|aliyuncs\.com|myqcloud\.com)$/i;
 
 const { name, version } = packageJson;
 const webPort = Number(process.env.WEB_PORT || 8080);
@@ -23,20 +23,21 @@ if(Number(process.env.set_custom_headers || 1) !== 0) app.use((req, res, next) =
 
 app.use(express.static('dist'));
 
-app.use('/api', createProxyMiddleware({
-	target: `http://127.0.0.1:${apiPort}`
-}));
-
-app.get('/media/offline', async (req, res) => {
+const proxyOfflineAudio = async (req, res) => {
 	try {
 		const raw = typeof req.query.url === 'string' ? req.query.url : '';
 		const target = new URL(raw);
 		if (!['http:', 'https:'].includes(target.protocol) || !OFFLINE_HOST.test(target.hostname)) {
-			res.status(403).end();
+			res.status(403).json({ status: 403, message: 'host not allowed' });
 			return;
 		}
 		const upstream = await fetch(target.href, {
-			headers: { 'User-Agent': req.headers['user-agent'] || 'MoeKoeMusic' }
+			headers: {
+				'User-Agent': req.headers['user-agent'] || 'Mozilla/5.0',
+				'Referer': 'https://www.kugou.com/',
+				'Origin': 'https://www.kugou.com',
+				'Accept': '*/*'
+			}
 		});
 		if (!upstream.ok || !upstream.body) {
 			res.status(upstream.status || 502).end();
@@ -48,9 +49,16 @@ app.get('/media/offline', async (req, res) => {
 		res.setHeader('Cache-Control', 'no-store');
 		Readable.fromWeb(upstream.body).pipe(res);
 	} catch (_error) {
-		if (!res.headersSent) res.status(502).end();
+		if (!res.headersSent) res.status(502).json({ status: 502, message: 'offline proxy failed' });
 	}
-});
+};
+
+app.get('/api/media/offline', proxyOfflineAudio);
+app.get('/media/offline', proxyOfflineAudio);
+
+app.use('/api', createProxyMiddleware({
+	target: `http://127.0.0.1:${apiPort}`
+}));
 
 app.use((req, res) => {
 	res.status(403).send({ status: 403, message: 'Forbidden' });

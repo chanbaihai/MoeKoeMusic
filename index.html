@@ -9,11 +9,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0, viewport-fit=cover">
     <title>MoeKoe 萌音</title>
     <meta name="theme-color" content="#FFF0F5">
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFF0F5">
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121212">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="MoeKoe">
     <meta name="format-detection" content="telephone=no">
     <link rel="apple-touch-icon" href="/assets/images/logo.png">
@@ -29,28 +27,6 @@
         }
         html.dark, html.dark body {
             background-color: #121212;
-        }
-        #ios-status-bleed {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            width: 100%;
-            height: max(12px, env(safe-area-inset-top, 0px), var(--ios-overlay-top, 0px));
-            min-height: 12px;
-            z-index: 2147483000;
-            pointer-events: none;
-            background-color: var(--immersive-chrome-color, var(--background-color, #FFF0F5));
-        }
-        @supports (-webkit-touch-callout: none) {
-            html:not(.standalone) {
-                --ios-overlay-top: 47px;
-            }
-            @media (min-height: 800px) {
-                html:not(.standalone) {
-                    --ios-overlay-top: 59px;
-                }
-            }
         }
     </style>
     <script>
@@ -71,27 +47,16 @@
             if (dark) root.classList.add('dark');
             root.style.backgroundColor = page;
             root.style.setProperty('--background-color', page);
-            root.style.setProperty('--immersive-chrome-color', page);
             var meta = document.querySelector('meta[name="theme-color"]:not([media])');
             if (meta) meta.setAttribute('content', page);
-            var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-            var standalone = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-            if (standalone) root.classList.add('standalone');
-            if (ios && !standalone) {
-                root.classList.add('ios-safari');
-                root.style.setProperty('--ios-overlay-top', (screen.height >= 852 ? 59 : 47) + 'px');
-            }
             document.addEventListener('DOMContentLoaded', function () {
                 document.body.style.backgroundColor = page;
-                var bleed = document.getElementById('ios-status-bleed');
-                if (bleed) bleed.style.backgroundColor = page;
             });
         })();
     </script>
 </head>
 
 <body>
-    <div id="ios-status-bleed" aria-hidden="true"></div>
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>
     <script>

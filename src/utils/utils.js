@@ -84,6 +84,10 @@ export const applyColorTheme = (theme) => {
     Object.keys(colors).forEach(key => {
         document.documentElement.style.setProperty(key, colors[key]);
     });
+    if (document.documentElement.classList.contains('dark')) {
+        document.documentElement.style.setProperty('--background-color', '#121212');
+        document.documentElement.style.setProperty('--background-color-secondary', '#1a1a1a');
+    }
     syncBrowserThemeColor();
 };
 
@@ -92,18 +96,21 @@ export const syncBrowserThemeColor = (explicitColor) => {
     const root = document.documentElement;
     const isDark = root.classList.contains('dark');
     const fallback = isDark ? '#121212' : '#FFF0F5';
-    const pageBackground = getComputedStyle(root)
-        .getPropertyValue('--background-color')
-        .trim() || fallback;
-    const chrome = explicitColor
-        || getComputedStyle(root).getPropertyValue('--immersive-chrome-color').trim()
-        || pageBackground;
-    if (!root.classList.contains('lyrics-open')) {
-        root.style.setProperty('--immersive-chrome-color', chrome);
-        root.style.backgroundColor = chrome;
-        if (document.body) document.body.style.backgroundColor = chrome;
+    const pageBackground = isDark
+        ? fallback
+        : (getComputedStyle(root).getPropertyValue('--background-color').trim() || fallback);
+    const chrome = isDark ? fallback : (explicitColor || pageBackground);
+    if (isDark) {
+        root.style.setProperty('--background-color', fallback);
+        root.style.setProperty('--background-color-secondary', '#1a1a1a');
     }
-    let meta = document.querySelector('meta[name="theme-color"]:not([media])');
+    root.style.setProperty('--immersive-chrome-color', chrome);
+    root.style.backgroundColor = chrome;
+    if (document.body) document.body.style.backgroundColor = chrome;
+    document.querySelectorAll('meta[name="theme-color"]').forEach((node) => {
+        if (node.hasAttribute('media')) node.remove();
+    });
+    let meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) {
         meta = document.createElement('meta');
         meta.setAttribute('name', 'theme-color');
@@ -317,10 +324,16 @@ export const setTheme = (theme) => {
     const applyTheme = (isDark) => {
         if (isDark) {
             html.classList.add('dark');
-        } else {
-            html.classList.remove('dark');
+            syncBrowserThemeColor();
+            return;
         }
-        syncBrowserThemeColor();
+        html.classList.remove('dark');
+        try {
+            const settings = JSON.parse(localStorage.getItem('settings') || '{}') || {};
+            applyColorTheme(settings.themeColor || 'pink');
+        } catch (_error) {
+            applyColorTheme('pink');
+        }
     };
 
     switch (theme) {

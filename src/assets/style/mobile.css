@@ -1,39 +1,29 @@
-/* Paint the iOS status-bar edge before Vue scoped styles load. */
 html, body {
-    background-color: var(--immersive-chrome-color, var(--background-color, #FFF0F5));
+    background-color: var(--background-color, #FFF0F5);
 }
 html.dark, html.dark body {
-    background-color: var(--immersive-chrome-color, var(--background-color, #121212));
-}
-@supports (-webkit-touch-callout: none) {
-    html:not(.standalone) {
-        --ios-overlay-top: 47px;
-    }
-    @media (min-height: 800px) {
-        html:not(.standalone) {
-            --ios-overlay-top: 59px;
-        }
-    }
+    background-color: var(--background-color, #121212);
 }
 
 /* Mobile overrides. Component styles are scoped and load later, so rules here use !important. */
 @media (max-width: 768px) {
     :root {
         --header-offset: var(--header-offset-mobile, 56px);
-        --chrome-top: max(var(--safe-top, env(safe-area-inset-top, 0px)), var(--ios-overlay-top, 0px));
+        --chrome-top: 0px;
+        --ios-overlay-top: 0px;
     }
 
     html, body {
         height: 100%;
         min-height: 100dvh;
         -webkit-text-size-adjust: 100%;
-        background-color: var(--immersive-chrome-color, var(--background-color, #FFF0F5)) !important;
+        background-color: var(--background-color, #FFF0F5) !important;
     }
 
     #app {
         height: 100dvh;
         overflow: hidden;
-        background-color: var(--immersive-chrome-color, var(--background-color, #FFF0F5)) !important;
+        background-color: var(--background-color, #FFF0F5) !important;
     }
 
     input, select, textarea {
@@ -57,7 +47,7 @@ html.dark, html.dark body {
         overflow-x: hidden !important;
         touch-action: pan-y !important;
         overscroll-behavior-y: contain;
-        padding-top: calc(var(--header-offset, 80px) + var(--chrome-top, env(safe-area-inset-top, 0px))) !important;
+        padding-top: var(--header-offset, 56px) !important;
         padding-bottom: calc(120px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) !important;
         padding-left: var(--safe-left, env(safe-area-inset-left, 0px));
         padding-right: var(--safe-right, env(safe-area-inset-right, 0px));
@@ -84,26 +74,11 @@ html.dark, html.dark body {
         touch-action: none !important;
     }
 
-    /* Header: opaque theme surface under the iOS status bar so Safari tints from it */
     .app-header {
-        background-color: var(--immersive-chrome-color, var(--background-color, #FFF0F5)) !important;
-        -webkit-backdrop-filter: none !important;
-        backdrop-filter: none !important;
+        background-color: var(--background-color, #FFF0F5) !important;
         box-shadow: none !important;
-        border-bottom: none !important;
-        padding-top: var(--chrome-top, env(safe-area-inset-top, 0px)) !important;
+        padding-top: 8px !important;
         padding-bottom: 8px !important;
-    }
-    .app-header::after {
-        content: '';
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: -16px;
-        height: 16px;
-        pointer-events: none;
-        background: linear-gradient(to bottom, var(--immersive-chrome-color, var(--background-color, #FFF0F5)), transparent);
-        z-index: 0;
     }
 
     /* Header */
@@ -209,11 +184,11 @@ html.dark, html.dark body {
         overflow-x: hidden !important;
         -webkit-overflow-scrolling: touch;
         touch-action: pan-y;
-        padding-top: max(12px, var(--chrome-top, env(safe-area-inset-top, 0px))) !important;
+        padding-top: 12px !important;
         background: linear-gradient(
             to bottom,
             rgba(0, 0, 0, 0.06) 0,
-            rgba(0, 0, 0, 0.28) calc(var(--chrome-top, 0px) + 36px),
+            rgba(0, 0, 0, 0.28) 36px,
             rgba(16, 16, 16, 0.58) 42%,
             rgba(16, 16, 16, 0.78) 100%
         ) !important;
@@ -222,7 +197,7 @@ html.dark, html.dark body {
     }
     .lyrics-screen .close-btn,
     .close-btn {
-        top: max(10px, var(--chrome-top, env(safe-area-inset-top, 0px))) !important;
+        top: 10px !important;
     }
 
     /* Play queue */
@@ -527,12 +502,8 @@ html.dark, html.dark body {
     }
 }
 
-html.lyrics-open .ios-chrome-sampler {
-    display: none !important;
-}
-
 html.lyrics-open,
 html.lyrics-open body,
 html.lyrics-open #app {
-    background-color: var(--immersive-chrome-color, #161616) !important;
+    background-color: var(--background-color, #FFF0F5) !important;
 }

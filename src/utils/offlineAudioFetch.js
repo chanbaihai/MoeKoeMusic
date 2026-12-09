@@ -1,16 +1,6 @@
-const KUGOU_HOST = /(^|\.)((kugou|kgimg)\.com|kugou\.net)$/i;
-
 export const isHttpUrl = (url) => /^https?:\/\//i.test(String(url || ''));
 
 export const isBlobUrl = (url) => typeof url === 'string' && url.startsWith('blob:');
-
-const canProxyHost = (url) => {
-    try {
-        return KUGOU_HOST.test(new URL(url).hostname);
-    } catch (_error) {
-        return false;
-    }
-};
 
 const readBlobWithProgress = async (response, onProgress, signal) => {
     const total = Number(response.headers.get('content-length')) || 0;
@@ -39,6 +29,7 @@ const fetchOnce = async (url, onProgress, signal) => {
     const response = await fetch(url, {
         method: 'GET',
         cache: 'no-store',
+        credentials: 'same-origin',
         signal
     });
     if (!response.ok) {
@@ -47,17 +38,42 @@ const fetchOnce = async (url, onProgress, signal) => {
     return readBlobWithProgress(response, onProgress, signal);
 };
 
+const assertAudioBlob = (blob) => {
+    if (!blob || blob.size < 1024) {
+        throw new Error('Empty audio');
+    }
+    const type = String(blob.type || '').toLowerCase();
+    if (type.includes('text/html') || type.includes('application/json')) {
+        throw new Error('Not audio');
+    }
+    return blob;
+};
+
 export const fetchAudioBlob = async (audioUrl, { onProgress, signal } = {}) => {
+    if (typeof audioUrl === 'string' && audioUrl.startsWith('//')) {
+        audioUrl = `https:${audioUrl}`;
+    }
     if (!isHttpUrl(audioUrl)) {
         throw new Error('Invalid audio url');
     }
-
+    const encoded = encodeURIComponent(audioUrl);
+    const candidates = [
+        `/api/media/offline?url=${encoded}`,
+        `/media/offline?url=${encoded}`
+    ];
+    let lastError = null;
+    for (const proxyUrl of candidates) {
+        try {
+            return assertAudioBlob(await fetchOnce(proxyUrl, onProgress, signal));
+        } catch (error) {
+            if (error?.name === 'AbortError') throw error;
+            lastError = error;
+        }
+    }
     try {
-        return await fetchOnce(audioUrl, onProgress, signal);
+        return assertAudioBlob(await fetchOnce(audioUrl, onProgress, signal));
     } catch (error) {
         if (error?.name === 'AbortError') throw error;
-        if (!canProxyHost(audioUrl)) throw error;
-        const proxyUrl = `/media/offline?url=${encodeURIComponent(audioUrl)}`;
-        return fetchOnce(proxyUrl, onProgress, signal);
+        throw lastError || error;
     }
 };

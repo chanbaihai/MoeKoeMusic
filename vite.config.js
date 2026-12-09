@@ -4,7 +4,7 @@ import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { VitePWA } from '@unplugin-pwa/vite';
 
-const OFFLINE_HOST = /(^|\.)((kugou|kgimg)\.com|kugou\.net)$/i;
+const OFFLINE_HOST = /(^|\.)(kugou\.com|kgimg\.com|kugou\.net|kgidc\.cn|alicdn\.com|aliyuncs\.com|myqcloud\.com)$/i;
 
 const offlineAudioProxy = () => ({
   name: 'offline-audio-proxy',
@@ -12,7 +12,7 @@ const offlineAudioProxy = () => ({
     server.middlewares.use(async (req, res, next) => {
       try {
         const requestUrl = req.url || '';
-        if (!requestUrl.startsWith('/media/offline')) {
+        if (!requestUrl.startsWith('/api/media/offline') && !requestUrl.startsWith('/media/offline')) {
           next();
           return;
         }
@@ -24,7 +24,12 @@ const offlineAudioProxy = () => ({
           return;
         }
         const upstream = await fetch(target.href, {
-          headers: { 'User-Agent': req.headers['user-agent'] || 'MoeKoeMusic' }
+          headers: {
+            'User-Agent': req.headers['user-agent'] || 'Mozilla/5.0',
+            Referer: 'https://www.kugou.com/',
+            Origin: 'https://www.kugou.com',
+            Accept: '*/*'
+          }
         });
         if (!upstream.ok || !upstream.body) {
           res.statusCode = upstream.status || 502;
@@ -63,6 +68,10 @@ export default defineConfig({
       generateSW: {
         // 缓存策略配置
         runtimeCaching: [
+          {
+            urlPattern: /\/(?:api\/)?media\/offline/i,
+            handler: 'NetworkOnly'
+          },
           {
             // 匹配所有API请求
             urlPattern: /^\/api\/.*$/i,
