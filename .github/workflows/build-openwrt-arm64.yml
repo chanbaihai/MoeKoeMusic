@@ -50,11 +50,11 @@ jobs:
 
       - name: Smoke test
         run: |
-          docker run -d --name t -p 8080:8080 moekoe-music:arm64
+          docker run -d --name moekoe-test --network host moekoe-music:arm64
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8080/ && echo OK && break; sleep 2; done
-          docker logs t
+          docker logs moekoe-test
           curl -fsS -o /dev/null http://127.0.0.1:8080/
-          docker rm -f t
+          docker rm -f moekoe-test
 
       - name: Export image
         run: docker save moekoe-music:arm64 | gzip -9 > moekoe-music-arm64.tar.gz
