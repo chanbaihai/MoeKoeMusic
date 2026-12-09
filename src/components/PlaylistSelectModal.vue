@@ -19,7 +19,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { get } from '../utils/request';
 import { useI18n } from 'vue-i18n';
 import { MoeAuthStore } from '../stores/store';
@@ -65,17 +65,42 @@ const validateUserAndSong = () => {
     return true;
 };
 
+const cacheLikeId = (info) => {
+    const likeList = (info || []).find((playlist) => playlist.name === '我喜欢');
+    const likeId = likeList?.listid ?? likeList?.list_id;
+    if (likeId) {
+        localStorage.setItem('like', String(likeId));
+        return String(likeId);
+    }
+    return localStorage.getItem('like');
+};
+
+const fetchUserPlaylists = async () => {
+    const playlistResponse = await get('/user/playlist', {
+        pagesize: 100,
+        t: localStorage.getItem('t')
+    });
+    if (playlistResponse.status !== 1) {
+        throw new Error('playlist fetch failed');
+    }
+    const info = playlistResponse.data?.info || [];
+    cacheLikeId(info);
+    return info;
+};
+
+const ensureLikeId = async () => {
+    const cached = localStorage.getItem('like');
+    if (cached) return cached;
+    const info = await fetchUserPlaylists();
+    return cacheLikeId(info);
+};
+
 const fetchPlaylists = async () => {
     try {
-        const playlistResponse = await get('/user/playlist', {
-            pagesize: 100
-        });
-        if (playlistResponse.status !== 1) {
-            $message.error(t('huo-qu-ge-dan-shi-bai'));
-            return;
-        }
-        playlists.value = playlistResponse.data.info.filter(
-            playlist => playlist.list_create_userid === MoeAuth.UserInfo.userid
+        const info = await fetchUserPlaylists();
+        playlists.value = info.filter(
+            playlist => String(playlist.list_create_userid) === String(MoeAuth.UserInfo.userid)
+                || playlist.name === '我喜欢'
         );
         isOpen.value = true;
     } catch (error) {
@@ -101,11 +126,27 @@ const addToPlaylist = async (listid, song) => {
     isOpen.value = false;
 };
 
-const toLike = () => {
-    const like_id = localStorage.getItem('like');
-    if (!like_id) { window.$modal.alert('先去看看你的收藏夹吧'); return; }
-    addToPlaylist(like_id, props.currentSong);
+const toLike = async () => {
+    if (!validateUserAndSong()) return;
+    try {
+        const like_id = await ensureLikeId();
+        if (!like_id) {
+            window.$modal.alert(t('xian-qu-kan-kan-ni-de-shou-cang-jia-ba'));
+            return;
+        }
+        await addToPlaylist(like_id, props.currentSong);
+    } catch (error) {
+        $message.error(t('tian-jia-dao-ge-dan-shi-bai'));
+    }
 };
+
+watch(
+    () => MoeAuth.isAuthenticated,
+    (authenticated) => {
+        if (authenticated) void ensureLikeId().catch(() => {});
+    },
+    { immediate: true }
+);
 
 defineExpose({
     toLike,

@@ -62,6 +62,7 @@ const emit = defineEmits(['song-click', 'song-contextmenu']);
   cursor: pointer;
   border-radius: 5px;
   gap: 10px;
+  min-width: 0;
 
   &:hover {
     background-color: #f5f5f5;
@@ -71,7 +72,7 @@ const emit = defineEmits(['song-click', 'song-contextmenu']);
     width: 50px;
     height: 50px;
     border-radius: 5px;
-    margin-right: 10px;
+    flex-shrink: 0;
   }
 }
 
@@ -103,9 +104,8 @@ const emit = defineEmits(['song-click', 'song-contextmenu']);
   gap: 8px;
   font-size: 16px;
   font-weight: bold;
-  height: 23px;
+  min-height: 23px;
   margin: 0;
-  max-width: 900px;
   min-width: 0;
 }
 
@@ -150,5 +150,37 @@ const emit = defineEmits(['song-click', 'song-contextmenu']);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .result-item {
+    padding: 10px 0;
+  }
+
+  .result-meta {
+    min-width: 0;
+    padding-right: 0;
+    flex: 0 0 auto;
+  }
+
+  .result-publish-date {
+    display: none;
+  }
+
+  .result-name {
+    height: auto;
+    max-width: none;
+  }
+
+  .result-name-text {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .result-duration {
+    font-size: 12px;
+  }
 }
 </style>

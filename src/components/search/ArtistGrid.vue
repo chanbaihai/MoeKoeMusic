@@ -162,4 +162,45 @@ const onArtistClick = (artist) => {
   font-size: 12px;
   color: #666;
 }
+
+@media (max-width: 768px) {
+  .artist-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .artist-avatar {
+    height: 120px;
+
+    img {
+      width: 88px;
+      height: 88px;
+    }
+  }
+
+  .artist-info {
+    padding: 10px 8px 12px;
+  }
+
+  .artist-name {
+    font-size: 14px;
+    margin-bottom: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .artist-stats {
+    gap: 8px;
+  }
+
+  .stat-item {
+    font-size: 12px;
+  }
+
+  .count-item {
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+}
 </style>

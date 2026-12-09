@@ -310,14 +310,30 @@ const handleProgramClick = (program) => {
 </script>
 
 <style lang="scss" scoped>
+.search-page {
+    min-width: 0;
+    max-width: 100%;
+}
+
 .search-results {
     padding: 20px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 .search-tabs {
     display: flex;
     margin-bottom: 20px;
     border-bottom: 1px solid #eee;
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
 }
 
 .tab-button {
@@ -525,5 +541,46 @@ const handleProgramClick = (program) => {
     font-weight: bold;
     margin-bottom: 30px;
     color: var(--primary-color);
+}
+
+@media (max-width: 768px) {
+    .search-results {
+        padding: 12px 10px;
+    }
+
+    .section-title {
+        font-size: 20px;
+        margin-bottom: 12px;
+    }
+
+    .search-tabs {
+        margin-bottom: 12px;
+        gap: 0;
+    }
+
+    .tab-button {
+        flex: 0 0 auto;
+        padding: 8px 12px;
+        font-size: 14px;
+        white-space: nowrap;
+    }
+
+    .pagination {
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 12px 0;
+    }
+
+    .page-numbers {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .page-number,
+    .pagination button {
+        padding: 6px 10px;
+        min-width: 36px;
+        font-size: 13px;
+    }
 }
 </style>

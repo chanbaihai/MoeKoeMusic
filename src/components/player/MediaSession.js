@@ -3,6 +3,14 @@ const PLAYBACK_STATES = new Set(['none', 'paused', 'playing']);
 const hasMediaSession = () =>
     typeof navigator !== 'undefined' && 'mediaSession' in navigator && !!navigator.mediaSession;
 
+const isAppleMobile = () => {
+    if (typeof navigator === 'undefined') return false;
+    const ua = navigator.userAgent || '';
+    const iOS = /iP(hone|od|ad)/.test(ua);
+    const iPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+    return iOS || iPadOS;
+};
+
 const toAbsoluteUrl = (src) => {
     if (!src || typeof src !== 'string') return '';
     try {
@@ -50,31 +58,56 @@ const configureAudioSession = () => {
 };
 
 export default function useMediaSession() {
-    const initMediaSession = (handlers = {}) => {
+    let actionHandlers = {};
+
+    const bindActionHandlers = () => {
         if (!hasMediaSession()) return;
         configureAudioSession();
 
+        const handlers = actionHandlers;
+        const appleMobile = isAppleMobile();
+
         setActionHandler('play', typeof handlers.play === 'function' ? () => handlers.play() : null);
         setActionHandler('pause', typeof handlers.pause === 'function' ? () => handlers.pause() : null);
-        setActionHandler('stop', typeof handlers.stop === 'function' ? () => handlers.stop() : null);
-        setActionHandler('previoustrack', typeof handlers.playPrevious === 'function' ? () => handlers.playPrevious() : null);
-        setActionHandler('nexttrack', typeof handlers.playNext === 'function' ? () => handlers.playNext() : null);
 
-        setActionHandler('seekbackward', (details) => {
-            handlers.seekBackward?.(Number(details?.seekOffset) || 10);
-        });
-        setActionHandler('seekforward', (details) => {
-            handlers.seekForward?.(Number(details?.seekOffset) || 10);
-        });
-        setActionHandler('seekto', (details) => {
-            if (details?.fastSeek && typeof handlers.seekTo === 'function') {
-                handlers.seekTo(details.seekTime, true);
-                return;
-            }
-            if (details?.seekTime !== undefined) {
-                handlers.seekTo?.(details.seekTime);
-            }
-        });
+        // iOS 同时注册 seek/stop 时，锁屏和控制中心会把上一曲/下一曲换成 ±15 秒
+        if (appleMobile) {
+            setActionHandler('stop', null);
+            setActionHandler('seekbackward', null);
+            setActionHandler('seekforward', null);
+            setActionHandler('seekto', null);
+        } else {
+            setActionHandler('stop', typeof handlers.stop === 'function' ? () => handlers.stop() : null);
+            setActionHandler('seekbackward', (details) => {
+                handlers.seekBackward?.(Number(details?.seekOffset) || 10);
+            });
+            setActionHandler('seekforward', (details) => {
+                handlers.seekForward?.(Number(details?.seekOffset) || 10);
+            });
+            setActionHandler('seekto', (details) => {
+                if (details?.fastSeek && typeof handlers.seekTo === 'function') {
+                    handlers.seekTo(details.seekTime, true);
+                    return;
+                }
+                if (details?.seekTime !== undefined) {
+                    handlers.seekTo?.(details.seekTime);
+                }
+            });
+        }
+
+        setActionHandler(
+            'previoustrack',
+            typeof handlers.playPrevious === 'function' ? () => handlers.playPrevious() : null
+        );
+        setActionHandler(
+            'nexttrack',
+            typeof handlers.playNext === 'function' ? () => handlers.playNext() : null
+        );
+    };
+
+    const initMediaSession = (handlers = {}) => {
+        actionHandlers = handlers;
+        bindActionHandlers();
     };
 
     const changeMediaSession = (song) => {
@@ -97,11 +130,15 @@ export default function useMediaSession() {
         } catch (error) {
             console.error('[MediaSession] 更新元数据失败:', error);
         }
+
+        // Safari 在更新 metadata 后会丢掉 action handler，需要重新绑定
+        bindActionHandlers();
     };
 
     const updatePositionState = (currentTime, duration, playbackRate = 1.0) => {
         if (!hasMediaSession()) return;
         if (typeof navigator.mediaSession.setPositionState !== 'function') return;
+        if (isAppleMobile()) return;
 
         const time = Number(currentTime);
         const total = Number(duration);
@@ -139,6 +176,9 @@ export default function useMediaSession() {
             navigator.mediaSession.playbackState = next;
         } catch (error) {
             console.error('[MediaSession] 更新播放状态失败:', error);
+        }
+        if (next === 'playing') {
+            bindActionHandlers();
         }
     };
 
