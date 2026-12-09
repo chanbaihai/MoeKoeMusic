@@ -5,6 +5,8 @@ import { startService } from 'kugoumusicapi';
 import packageJson from './package.json' with { type: 'json' };
 
 const { name, version } = packageJson;
+const webPort = Number(process.env.WEB_PORT || 8080);
+const apiPort = Number(process.env.PORT || 6521);
 
 const app = express();
 
@@ -19,7 +21,7 @@ if(Number(process.env.set_custom_headers || 1) !== 0) app.use((req, res, next) =
 app.use(express.static('dist'));
 
 app.use('/api', createProxyMiddleware({
-	target: 'http://127.0.0.1:6521'
+	target: `http://127.0.0.1:${apiPort}`
 }));
 
 app.use((req, res) => {
@@ -28,8 +30,8 @@ app.use((req, res) => {
 });
 
 startService().then(() => {
-	app.listen(8080, () => {
-		console.log('(OwO) MoeKoe Music Docker running @ http://127.0.0.1:8080');
+	app.listen(webPort, () => {
+		console.log(`(OwO) MoeKoe Music Docker running @ http://127.0.0.1:${webPort}`);
 	});
 }).catch(e => { throw e; });
 
