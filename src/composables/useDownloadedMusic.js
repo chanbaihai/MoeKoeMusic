@@ -107,6 +107,15 @@ const coverUrlOnly = (img) => {
     return img;
 };
 
+const toPlain = (value) => {
+    if (value == null) return null;
+    try {
+        return JSON.parse(JSON.stringify(value));
+    } catch (_error) {
+        return null;
+    }
+};
+
 export const downloadOnlineSong = async (song, { lyrics = '', liveUrl = '' } = {}) => {
     if (!song?.hash) throw new Error('Missing song hash');
     await ensureDownloadedHashes();
@@ -148,26 +157,30 @@ export const downloadOnlineSong = async (song, { lyrics = '', liveUrl = '' } = {
             throw new Error('quota');
         }
 
-        const meta = {
-            hash: song.hash,
-            playHash: source.playHash,
+        const meta = toPlain({
+            hash: String(song.hash),
+            playHash: String(source.playHash || song.hash),
             name: song.name || '',
             author: song.author || '',
             album: song.album || '',
             img: coverUrlOnly(song.img),
-            timeLength: source.timeLength || song.timeLength || 0,
+            timeLength: Number(source.timeLength || song.timeLength || 0) || 0,
             mixsongid: Number.isSafeInteger(Number(song.mixsongid)) ? Number(song.mixsongid) : null,
             quality: source.quality || '',
             qualityLabel: song.qualityLabel || '',
-            qualityOptions: Array.isArray(song.qualityOptions) ? song.qualityOptions.map((option) => ({ ...option })) : [],
+            qualityOptions: Array.isArray(song.qualityOptions) ? song.qualityOptions.map((option) => ({
+                value: option.value,
+                hash: option.hash,
+                label: option.label
+            })) : [],
             extName: source.extName || '',
             mimeType: blob.type || '',
             fileSize: blob.size,
-            loudnessNormalization: source.loudnessNormalization || song.loudnessNormalization || null,
+            loudnessNormalization: toPlain(source.loudnessNormalization || song.loudnessNormalization),
             lyrics: lyrics || '',
             downloadedAt: Date.now(),
             source: 'kugou'
-        };
+        });
         await saveDownloadedSong(meta, blob);
         const next = new Set(downloadedHashes.value);
         next.add(song.hash);

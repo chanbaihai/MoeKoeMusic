@@ -134,17 +134,23 @@ export const getPlayableDownloadedSong = async (hash) => {
 };
 
 export const saveDownloadedSong = async (meta, audioBlob) => {
-    if (!meta?.hash || !(audioBlob instanceof Blob) || audioBlob.size <= 0) {
+    const hash = String(meta?.hash || '');
+    const blob = audioBlob instanceof Blob ? audioBlob : null;
+    if (!hash || !blob || blob.size <= 0) {
         throw new Error('Invalid offline song');
     }
+    const plainMeta = {
+        ...meta,
+        hash
+    };
     const db = await openDb();
     const transaction = db.transaction([META_STORE, AUDIO_STORE], 'readwrite');
-    transaction.objectStore(META_STORE).put(meta);
+    transaction.objectStore(META_STORE).put(plainMeta);
     transaction.objectStore(AUDIO_STORE).put({
-        hash: meta.hash,
-        blob: audioBlob,
-        mimeType: audioBlob.type || meta.mimeType || '',
-        size: audioBlob.size
+        hash,
+        blob: blob.slice(0, blob.size, blob.type || meta.mimeType || 'application/octet-stream'),
+        mimeType: blob.type || meta.mimeType || '',
+        size: blob.size
     });
     await waitForTransaction(transaction);
 };
