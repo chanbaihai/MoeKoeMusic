@@ -64,8 +64,8 @@ export default defineConfig({
         name: 'MoeKoe 萌音',
         short_name: 'MoeKoe',
         description: '一个高颜值的kugou第三方播放器',
-        theme_color: '#FF69B4',
-        background_color: '#ffffff',
+        theme_color: '#FFF0F5',
+        background_color: '#FFF0F5',
         display: 'standalone',
         start_url: '/',
         display_override: [

@@ -2,14 +2,20 @@
 @media (max-width: 768px) {
     :root {
         --header-offset: var(--header-offset-mobile, 56px);
+        --chrome-top: max(var(--safe-top, env(safe-area-inset-top, 0px)), var(--ios-overlay-top, 0px));
     }
 
-    html, body, #app {
+    html, body {
         height: 100%;
         min-height: 100dvh;
-        overflow: hidden;
         -webkit-text-size-adjust: 100%;
-        background-color: var(--background-color, #FFF0F5) !important;
+        background-color: var(--immersive-chrome-color, var(--background-color, #FFF0F5)) !important;
+    }
+
+    #app {
+        height: 100dvh;
+        overflow: hidden;
+        background-color: var(--immersive-chrome-color, var(--background-color, #FFF0F5)) !important;
     }
 
     input, select, textarea {
@@ -33,7 +39,7 @@
         overflow-x: hidden !important;
         touch-action: pan-y !important;
         overscroll-behavior-y: contain;
-        padding-top: calc(var(--header-offset, 80px) + var(--safe-top, env(safe-area-inset-top, 0px))) !important;
+        padding-top: calc(var(--header-offset, 80px) + var(--chrome-top, env(safe-area-inset-top, 0px))) !important;
         padding-bottom: calc(120px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))) !important;
         padding-left: var(--safe-left, env(safe-area-inset-left, 0px));
         padding-right: var(--safe-right, env(safe-area-inset-right, 0px));
@@ -60,14 +66,14 @@
         touch-action: none !important;
     }
 
-    /* Header: extend into the iOS status bar and blend with page background */
+    /* Header: opaque theme surface under the iOS status bar so Safari tints from it */
     .app-header {
-        background-color: color-mix(in srgb, var(--background-color, #FFF0F5) 86%, transparent) !important;
-        -webkit-backdrop-filter: saturate(180%) blur(20px) !important;
-        backdrop-filter: saturate(180%) blur(20px) !important;
+        background-color: var(--immersive-chrome-color, var(--background-color, #FFF0F5)) !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
         box-shadow: none !important;
         border-bottom: none !important;
-        padding-top: var(--safe-top, env(safe-area-inset-top, 0px)) !important;
+        padding-top: var(--chrome-top, env(safe-area-inset-top, 0px)) !important;
         padding-bottom: 8px !important;
     }
     .app-header::after {
@@ -78,11 +84,8 @@
         bottom: -16px;
         height: 16px;
         pointer-events: none;
-        background: linear-gradient(to bottom, var(--background-color, #FFF0F5), transparent);
+        background: linear-gradient(to bottom, var(--immersive-chrome-color, var(--background-color, #FFF0F5)), transparent);
         z-index: 0;
-    }
-    html.dark .app-header {
-        background-color: color-mix(in srgb, var(--background-color, #121212) 86%, transparent) !important;
     }
 
     /* Header */
@@ -175,10 +178,30 @@
         right: 0;
     }
 
+    .lyrics-bg,
+    .lyrics-bg-image {
+        inset: 0 !important;
+        top: 0 !important;
+        background-position: center top !important;
+    }
     .lyrics-screen {
         overflow-x: hidden !important;
         -webkit-overflow-scrolling: touch;
         touch-action: pan-y;
+        padding-top: max(12px, var(--chrome-top, env(safe-area-inset-top, 0px))) !important;
+        background: linear-gradient(
+            to bottom,
+            rgba(0, 0, 0, 0.06) 0,
+            rgba(0, 0, 0, 0.28) calc(var(--chrome-top, 0px) + 36px),
+            rgba(16, 16, 16, 0.58) 42%,
+            rgba(16, 16, 16, 0.78) 100%
+        ) !important;
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+    }
+    .lyrics-screen .close-btn,
+    .close-btn {
+        top: max(10px, var(--chrome-top, env(safe-area-inset-top, 0px))) !important;
     }
 
     /* Play queue */
@@ -481,4 +504,14 @@
         display: inline-block;
         padding: 8px 4px;
     }
+}
+
+html.lyrics-open .ios-chrome-sampler {
+    display: none !important;
+}
+
+html.lyrics-open,
+html.lyrics-open body,
+html.lyrics-open #app {
+    background-color: var(--immersive-chrome-color, #161616) !important;
 }

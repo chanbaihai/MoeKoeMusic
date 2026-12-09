@@ -87,21 +87,94 @@ export const applyColorTheme = (theme) => {
     syncBrowserThemeColor();
 };
 
-export const syncBrowserThemeColor = () => {
+export const syncBrowserThemeColor = (explicitColor) => {
     if (typeof document === 'undefined') return;
-    const isDark = document.documentElement.classList.contains('dark');
+    const root = document.documentElement;
+    const isDark = root.classList.contains('dark');
     const fallback = isDark ? '#121212' : '#FFF0F5';
-    const background = getComputedStyle(document.documentElement)
+    const pageBackground = getComputedStyle(root)
         .getPropertyValue('--background-color')
         .trim() || fallback;
+    const chrome = explicitColor
+        || getComputedStyle(root).getPropertyValue('--immersive-chrome-color').trim()
+        || pageBackground;
+    if (!root.classList.contains('lyrics-open')) {
+        root.style.setProperty('--immersive-chrome-color', chrome);
+        root.style.backgroundColor = chrome;
+        if (document.body) document.body.style.backgroundColor = chrome;
+    }
     let meta = document.querySelector('meta[name="theme-color"]:not([media])');
     if (!meta) {
         meta = document.createElement('meta');
         meta.setAttribute('name', 'theme-color');
         document.head.appendChild(meta);
     }
-    meta.setAttribute('content', background);
+    meta.setAttribute('content', chrome);
 };
+
+export const getImageEdgeColor = (src, edge = 'top') => new Promise((resolve, reject) => {
+    if (!src) {
+        reject(new Error('Missing image'));
+        return;
+    }
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.referrerPolicy = 'no-referrer';
+    image.onload = () => {
+        try {
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            if (!context) {
+                reject(new Error('Canvas context unavailable'));
+                return;
+            }
+            const width = image.naturalWidth;
+            const height = image.naturalHeight;
+            const sampleWidth = edge === 'left' || edge === 'right'
+                ? Math.max(8, Math.floor(width * 0.12))
+                : width;
+            const sampleHeight = edge === 'top' || edge === 'bottom'
+                ? Math.max(8, Math.floor(height * 0.12))
+                : height;
+            const sourceX = edge === 'right' ? width - sampleWidth : 0;
+            const sourceY = edge === 'bottom' ? height - sampleHeight : 0;
+            canvas.width = 32;
+            canvas.height = 8;
+            context.drawImage(
+                image,
+                sourceX,
+                sourceY,
+                sampleWidth,
+                sampleHeight,
+                0,
+                0,
+                canvas.width,
+                canvas.height
+            );
+            const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+            let red = 0;
+            let green = 0;
+            let blue = 0;
+            let alphaTotal = 0;
+            for (let index = 0; index < data.length; index += 4) {
+                const alpha = data[index + 3] / 255;
+                red += data[index] * alpha;
+                green += data[index + 1] * alpha;
+                blue += data[index + 2] * alpha;
+                alphaTotal += alpha;
+            }
+            if (!alphaTotal) {
+                reject(new Error('No visible pixels'));
+                return;
+            }
+            resolve(`rgb(${Math.round(red / alphaTotal)}, ${Math.round(green / alphaTotal)}, ${Math.round(blue / alphaTotal)})`);
+        } catch (error) {
+            reject(error);
+        }
+    };
+    image.onerror = () => reject(new Error('Image load failed'));
+    image.src = src;
+});
 
 
 export const getCover = (coverUrl, size) => {

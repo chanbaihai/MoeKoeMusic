@@ -288,7 +288,8 @@ import PlaylistSelectModal from './PlaylistSelectModal.vue';
 import QueueList from './QueueList.vue';
 import FullscreenLyricsSettings from './FullscreenLyricsSettings.vue';
 import { useRouter } from 'vue-router';
-import { getCover, getAudioOutputDeviceSignature, share } from '../utils/utils';
+import { getCover, getAudioOutputDeviceSignature, getImageEdgeColor, share } from '../utils/utils';
+import { enterLyricsChrome, leaveLyricsChrome } from '../composables/useImmersiveChrome';
 import { get } from '../utils/request';
 import { createTeamEventPopup, actions as teamEventActions } from '@/utils/teamEvent';
 
@@ -343,8 +344,11 @@ const lyricsBackgroundImages = computed(() => {
     return lyricsCoverImages.value.length ? lyricsCoverImages.value : [lyricsDefaultBackgroundImage.value];
 });
 const lyricsBackgroundStyle = computed(() => {
-    if (lyricsBackground.value === 'off' || lyricsBackground.value === 'cover') {
-        return { background: 'var(--secondary-color)' };
+    if (lyricsBackground.value === 'off') {
+        return { background: 'var(--immersive-chrome-color, var(--secondary-color))' };
+    }
+    if (lyricsBackground.value === 'cover') {
+        return { backgroundColor: 'var(--immersive-chrome-color, #161616)' };
     }
 
     return { backgroundImage: `url(${lyricsDefaultBackgroundImage.value})` };
@@ -837,6 +841,43 @@ watch(() => [lyricsBackground.value, showLyrics.value], () => {
     lyricsBackgroundImageIndex.value = 0;
     stopLyricsBackgroundCarousel();
 });
+
+let lyricsChromeRequestId = 0;
+const syncLyricsChrome = async () => {
+    if (!showLyrics.value) {
+        leaveLyricsChrome();
+        return;
+    }
+    const requestId = ++lyricsChromeRequestId;
+    const cover = lyricsBackgroundImages.value[lyricsBackgroundImageIndex.value]
+        || lyricsBackgroundImages.value[0]
+        || currentSong.value?.img;
+    if (cover && lyricsBackground.value !== 'off') {
+        try {
+            const color = await getImageEdgeColor(cover, 'top');
+            if (requestId !== lyricsChromeRequestId || !showLyrics.value) return;
+            enterLyricsChrome(color);
+            return;
+        } catch (_error) {
+            /* CORS or decode failure — keep a dark chrome that still matches the overlay. */
+        }
+    }
+    if (requestId !== lyricsChromeRequestId || !showLyrics.value) return;
+    enterLyricsChrome('#161616');
+};
+
+watch(
+    () => [
+        showLyrics.value,
+        lyricsBackground.value,
+        currentSong.value?.img,
+        lyricsBackgroundImages.value[0],
+        lyricsBackgroundImageIndex.value
+    ],
+    () => {
+        void syncLyricsChrome();
+    }
+);
 
 // 判断是否有多种歌词模式（同时有翻译和音译）
 const hasMultiLyricsMode = computed(() => {
@@ -1912,6 +1953,7 @@ onUnmounted(() => {
     // 清除自动切换定时器
     clearAutoSwitchTimer();
     stopLyricsBackgroundCarousel();
+    leaveLyricsChrome();
 
     if (audioOutputDeviceWatchChangeHandler) {
         window.removeEventListener('audio-output-device-watch-change', audioOutputDeviceWatchChangeHandler);

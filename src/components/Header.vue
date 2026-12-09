@@ -210,14 +210,14 @@ const handleUpdateEntryClick = () => {
 
 <style lang="scss" scoped>
 .app-header {
-    --header-surface: #fff;
+    --header-surface: var(--background-color, #FFF0F5);
     --header-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
     --header-nav-icon: #333;
     --header-nav-disabled: #ccc;
     --header-nav-hover-bg: #f0f0f0;
 
     &:is(.dark .app-header) {
-        --header-surface: rgba(24, 24, 24, 0.96);
+        --header-surface: var(--background-color, #121212);
         --header-shadow: 0 2px 14px rgba(0, 0, 0, 0.28);
         --header-nav-icon: rgba(255, 255, 255, 0.72);
         --header-nav-disabled: #4a4a4a;
@@ -284,9 +284,9 @@ button {
 }
 
 header {
-    background-color: var(--header-surface);
+    background-color: var(--immersive-chrome-color, var(--header-surface));
     padding: 15px 0;
-    padding-top: calc(15px + var(--safe-top, env(safe-area-inset-top, 0px)));
+    padding-top: calc(15px + var(--chrome-top, var(--safe-top, env(safe-area-inset-top, 0px))));
     padding-left: var(--safe-left, env(safe-area-inset-left, 0px));
     padding-right: var(--safe-right, env(safe-area-inset-right, 0px));
     box-shadow: var(--header-shadow);

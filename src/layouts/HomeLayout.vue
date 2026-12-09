@@ -1,4 +1,5 @@
 <template>
+    <div class="ios-chrome-sampler" aria-hidden="true"></div>
     <Header v-if="navigationMode === 'top'" />
     <SidebarNavigation v-else />
     <main
@@ -45,9 +46,11 @@ import Header from "@/components/Header.vue";
 import SidebarNavigation from "@/components/SidebarNavigation.vue";
 import PlayerControl from "@/components/PlayerControl.vue";
 import OnboardingGuide from "@/components/OnboardingGuide.vue";
-import { setTheme, applyColorTheme, applyCustomFont, syncBrowserThemeColor } from '../utils/utils';
+import { setTheme, applyColorTheme, applyCustomFont } from '../utils/utils';
+import { useImmersiveChrome } from '../composables/useImmersiveChrome';
 
 const route = useRoute();
+useImmersiveChrome();
 const playerControl = ref(null);
 const mainScrollRef = ref(null);
 const isOnline = ref(navigator.onLine);
@@ -162,7 +165,6 @@ onMounted(() => {
     if (savedTheme) {
         setTheme(savedTheme);
     }
-    syncBrowserThemeColor();
 
     // 添加网络状态监听
     window.addEventListener('online', handleOnline);
@@ -219,9 +221,23 @@ onUnmounted(() => {
     --safe-right: env(safe-area-inset-right, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
+    --ios-overlay-top: 0px;
+    --chrome-top: max(var(--safe-top), var(--ios-overlay-top));
+    --immersive-chrome-color: var(--background-color);
     --header-offset: 80px;
     --header-offset-mobile: 56px;
     --player-offset: 90px;
+}
+
+.ios-chrome-sampler {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 8px;
+    z-index: 8;
+    pointer-events: none;
+    background-color: var(--immersive-chrome-color, var(--background-color));
 }
 
 * {
@@ -238,7 +254,7 @@ html {
     margin: 0;
     padding: 0;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-    background-color: var(--background-color, #FFF0F5);
+    background-color: var(--immersive-chrome-color, var(--background-color, #FFF0F5));
     color: var(--text-color);
     height: 100%;
     min-height: 100dvh;
@@ -260,7 +276,7 @@ main {
     height: 100dvh;
     width: 100%;
     margin: 0;
-    padding-top: calc(var(--header-offset) + var(--safe-top));
+    padding-top: calc(var(--header-offset) + var(--chrome-top));
     padding-bottom: calc(150px + var(--safe-bottom));
     box-sizing: border-box;
     overflow-y: auto;
@@ -303,7 +319,7 @@ main.side-navigation-main-content {
     width: calc(100% - var(--side-main-width));
     margin-left: var(--side-main-width);
     margin-right: 0;
-    padding-top: calc(52px + var(--safe-top));
+    padding-top: calc(52px + var(--chrome-top));
 }
 
 main.side-navigation-main-content.collapsed {
@@ -318,7 +334,7 @@ a {
 
 .network-status {
     position: fixed;
-    top: calc(var(--header-offset) + var(--safe-top));
+    top: calc(var(--header-offset) + var(--chrome-top));
     left: 0;
     right: 0;
     background-color: #ff4757;
