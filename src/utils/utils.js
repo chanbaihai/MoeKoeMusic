@@ -84,6 +84,23 @@ export const applyColorTheme = (theme) => {
     Object.keys(colors).forEach(key => {
         document.documentElement.style.setProperty(key, colors[key]);
     });
+    syncBrowserThemeColor();
+};
+
+export const syncBrowserThemeColor = () => {
+    if (typeof document === 'undefined') return;
+    const isDark = document.documentElement.classList.contains('dark');
+    const fallback = isDark ? '#121212' : '#FFF0F5';
+    const background = getComputedStyle(document.documentElement)
+        .getPropertyValue('--background-color')
+        .trim() || fallback;
+    let meta = document.querySelector('meta[name="theme-color"]:not([media])');
+    if (!meta) {
+        meta = document.createElement('meta');
+        meta.setAttribute('name', 'theme-color');
+        document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', background);
 };
 
 
@@ -230,6 +247,7 @@ export const setTheme = (theme) => {
         } else {
             html.classList.remove('dark');
         }
+        syncBrowserThemeColor();
     };
 
     switch (theme) {

@@ -45,7 +45,7 @@ import Header from "@/components/Header.vue";
 import SidebarNavigation from "@/components/SidebarNavigation.vue";
 import PlayerControl from "@/components/PlayerControl.vue";
 import OnboardingGuide from "@/components/OnboardingGuide.vue";
-import { setTheme, applyColorTheme, applyCustomFont } from '../utils/utils';
+import { setTheme, applyColorTheme, applyCustomFont, syncBrowserThemeColor } from '../utils/utils';
 
 const route = useRoute();
 const playerControl = ref(null);
@@ -162,6 +162,7 @@ onMounted(() => {
     if (savedTheme) {
         setTheme(savedTheme);
     }
+    syncBrowserThemeColor();
 
     // 添加网络状态监听
     window.addEventListener('online', handleOnline);
@@ -219,6 +220,7 @@ onUnmounted(() => {
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
     --header-offset: 80px;
+    --header-offset-mobile: 56px;
     --player-offset: 90px;
 }
 
@@ -236,7 +238,7 @@ html {
     margin: 0;
     padding: 0;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-    background-color: #FFF;
+    background-color: var(--background-color, #FFF0F5);
     color: var(--text-color);
     height: 100%;
     min-height: 100dvh;
