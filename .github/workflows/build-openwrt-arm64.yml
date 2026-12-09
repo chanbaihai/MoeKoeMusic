@@ -1,0 +1,67 @@
+name: Build OpenWrt ARM64 Docker Image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Build frontend
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build:docker
+
+      - name: Write runtime Dockerfile
+        run: |
+          cat > Dockerfile.openwrt <<'EOF'
+          FROM node:24-alpine
+          WORKDIR /app
+          ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+          COPY ./docker/ .
+          RUN corepack enable && pnpm install --frozen-lockfile --prod && pnpm store prune && rm -rf /root/.cache /root/.local/share/pnpm
+          COPY ./dist/ ./dist/
+          ENV PORT=6521 platform=lite
+          EXPOSE 8080
+          CMD ["node", "app.js"]
+          EOF
+
+      - name: Build image (linux/arm64)
+        run: |
+          docker build --platform linux/arm64 -f Dockerfile.openwrt -t moekoe-music:arm64 .
+          docker images moekoe-music:arm64
+          docker image inspect moekoe-music:arm64 --format '{{.Architecture}}'
+
+      - name: Smoke test
+        run: |
+          docker run -d --name t -p 8080:8080 moekoe-music:arm64
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8080/ && echo OK && break; sleep 2; done
+          docker logs t
+          curl -fsS -o /dev/null http://127.0.0.1:8080/
+          docker rm -f t
+
+      - name: Export image
+        run: docker save moekoe-music:arm64 | gzip -9 > moekoe-music-arm64.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moekoe-music-arm64
+          path: moekoe-music-arm64.tar.gz
+          compression-level: 0
+          retention-days: 7
